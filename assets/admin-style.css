@@ -1,0 +1,46 @@
+/**
+ * WordPress Admin Menu Styling Override
+ * Targets the Instaread menu icon to center it properly
+ */
+
+/* Override WordPress default padding for menu image */
+#adminmenu .wp-menu-image.dashicons-before img {
+    padding: 2px 0 0 !important;
+}
+
+/* Inactive state for Instaread menu - no custom margin for alignment with others */
+#adminmenu #toplevel_page_instaread .wp-menu-image img {
+    padding: 7px 0 0 !important;
+    width: 37%;
+    margin-left: 0 !important;
+}
+
+/* Active state for Instaread menu - applies the margin left only when selected */
+#adminmenu #toplevel_page_instaread.current .wp-menu-image img,
+#adminmenu #toplevel_page_instaread.wp-has-current-submenu .wp-menu-image img,
+#adminmenu #toplevel_page_instaread.wp-menu-open .wp-menu-image img {
+    margin-left: 12px !important;
+}
+
+/* Metabox styles */
+.instaread-metabox-wrapper {
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+    padding: 16px;
+}
+
+.instaread-field-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.instaread-field-checkbox input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+}

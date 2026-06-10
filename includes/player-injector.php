@@ -1,0 +1,787 @@
+<?php
+/**
+ * Instaread Player Injector
+ * 
+ * Handles server-side injection of the Instaread player into WordPress post content.
+ * Reads configuration from WordPress database options set by the React admin app.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+require_once plugin_dir_path(__FILE__) . 'utils.php';
+
+class InstareadPlayerInjector {
+    private static $instance;
+    private static $debug = false;  // Enable only when WP_DEBUG is active
+    
+    private $settings;
+    
+    /**
+     * Initialize the player injector (singleton)
+     */
+    public static function init() {
+        if (null === self::$instance) {
+            self::$instance = new self();
+            // Mirror WP_DEBUG so debug logs only appear in dev environments
+            self::$debug = defined('WP_DEBUG') && WP_DEBUG;
+        }
+        return self::$instance;
+    }
+    
+    /**
+     * Constructor - registers WordPress hooks
+     */
+    /**
+     * Constructor - registers WordPress hooks
+     */
+    private function __construct() {
+        // Load settings from database
+        $this->settings = $this->get_settings();
+
+        // Register CSS for player slot
+        add_action('wp_enqueue_scripts', [$this, 'enqueue_player_styles']);
+
+        // ALWAYS use the_content filter - it's more reliable than output buffering
+        // The inject_player method handles both default and custom positioning
+        add_filter('the_content', [$this, 'inject_player'], 15, 1);
+        
+        if ($this->settings['use_custom_position']) {
+            $this->log('Using content filter injection mode with CUSTOM positioning.');
+        } else {
+            $this->log('Using content filter injection mode with DEFAULT positioning.');
+        }
+        
+        $this->log('Instaread Player Injector initialized.');
+        $this->log($this->settings);
+    }
+    
+
+    
+    /**
+     * Debug logging
+     */
+    private function log($msg) {
+        // if (self::$debug) {
+        //     error_log('[InstareadPlayerInjector] ' . print_r($msg, true));
+        // }
+    }
+    
+    /**
+     * Check if player should be injected based on post publication date
+     * 
+     * @param WP_Post $post The post object
+     * @return bool True if player should be injected, false otherwise
+     */
+    private function should_inject_by_date($post) {
+        $manage_posts = $this->settings['manage_posts'] ?? ['option' => 'enable_all'];
+        $option = $manage_posts['option'] ?? 'enable_all';
+        
+        $this->log('Checking date filter - option: ' . $option);
+        
+        // Handle different options
+        switch ($option) {
+            case 'enable_all':
+                return true;
+                
+            case 'disable_all':
+                return false;
+                
+            case 'manual':
+                // For manual mode (Blacklist):
+                // 1. Check Categories (manualSlugs)
+                // 2. Check URLs (excludedUrls)
+
+                $manual_slugs = $manage_posts['manualSlugs'] ?? [];
+                $excluded_urls = $manage_posts['excludedUrls'] ?? [];
+                
+                if (empty($manual_slugs) && empty($excluded_urls)) {
+                    $this->log('Manual mode (Blacklist): no exclusions specified, allowing all');
+                    return true;
+                }
+
+                // --- 1. Check Categories ---
+                if (!empty($manual_slugs)) {
+                    foreach ($manual_slugs as $cat_slug) {
+                        $cat_slug = trim($cat_slug);
+                        if (empty($cat_slug)) continue;
+
+                        if (has_category($cat_slug, $post)) {
+                            $this->log("Manual mode (Blacklist): matched Category '$cat_slug', BLOCKING player");
+                            return false;
+                        }
+                    }
+                }
+
+                // --- 2. Check URLs ---
+                if (!empty($excluded_urls)) {
+                    // Get current full URL or permalink
+                    $current_permalink = get_permalink($post);
+                    if (!is_string($current_permalink)) {
+                        $current_permalink = '';
+                    }
+
+                    // Also check actual request URI for safety
+                    $https_raw  = isset($_SERVER['HTTPS']) ? sanitize_text_field(wp_unslash($_SERVER['HTTPS'])) : '';
+                    $https_on   = $https_raw !== '' && strtolower($https_raw) !== 'off';
+                    $server_port = isset($_SERVER['SERVER_PORT']) ? absint(wp_unslash($_SERVER['SERVER_PORT'])) : 0;
+                    $port_443   = $server_port === 443;
+                    $protocol   = ($https_on || $port_443) ? "https://" : "http://";
+                    $http_host = isset($_SERVER['HTTP_HOST']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'])) : '';
+                    $request_uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+                    $current_request_url = $protocol . $http_host . $request_uri;
+
+                    $this->log("Manual mode (Blacklist): checking URL exclusions against permalink='$current_permalink'");
+
+                    foreach ($excluded_urls as $ex_url) {
+                        $ex_url = trim((string) $ex_url);
+                        if ($ex_url === '') continue;
+
+                        // Normalize URLs for comparison (remove trailing slashes)
+                        $norm_ex_url = rtrim($ex_url, '/');
+                        $norm_permalink = rtrim($current_permalink, '/');
+                        $norm_request = rtrim($current_request_url, '/');
+
+                        // Check match (Simple Exact Match or StartWith for sub-pages?)
+                        // User asked "paste entire url in that url the player should not load"
+                        // So exact match is primary. But maybe should match children?
+                        // "in THAT url the player should not load" implies that specific page.
+                        // But previous logic supported children. Let's support children if it's a "prefix" match match on path?
+                        // For now, let's do EXACT match and STARTS WITH (for subpages).
+
+                        if ($norm_permalink === $norm_ex_url || 
+                            $norm_request === $norm_ex_url ||
+                            strpos($norm_permalink, $norm_ex_url) === 0 || // Starts with excluded URL
+                            strpos($norm_request, $norm_ex_url) === 0      // Starts with excluded URL
+                        ) {
+                             $this->log("Manual mode (Blacklist): matched URL '$ex_url', BLOCKING player");
+                             return false;
+                        }
+                    }
+                }
+                
+                $this->log('Manual mode (Blacklist): no matching exclusions found, allowing player');
+                return true;
+                
+            case 'enable_date_range':
+                // Check date range
+                if (empty($manage_posts['dateRange'])) {
+                    $this->log('No date range specified, allowing all');
+                    return true;
+                }
+                
+                $date_range = $manage_posts['dateRange'];
+                $filter_type = $date_range['filterType'] ?? 'after';
+                
+                // Parse post date
+                $post_date_raw = (string) ($post->post_date ?? '');
+                $post_date = $post_date_raw !== '' ? strtotime($post_date_raw) : false;
+                if ($post_date === false) {
+                    $this->log('Could not parse post date: ' . $post_date_raw);
+                    return true;
+                }
+                
+                $this->log("Post date (raw): {$post->post_date}, filter type: $filter_type");
+                
+                switch ($filter_type) {
+                    case 'after':
+                        // Posts published AFTER the specified date (exclusive)
+                        // "After 25th" means posts from 26th onwards
+                        if (empty($date_range['date'])) {
+                            return true;
+                        }
+                        $filter_date = $this->parse_date_string($date_range['date']);
+                        if ($filter_date === false) {
+                            $this->log('Could not parse filter date: ' . $date_range['date']);
+                            return true;
+                        }
+                        // Add 1 day to make it exclusive (post must be from the day AFTER the filter date)
+                        $filter_date_next_day = $filter_date + (24 * 60 * 60);
+                        $result = $post_date >= $filter_date_next_day;
+                        $this->log("After filter (exclusive): post_date >= day_after_filter? $result (post: " . gmdate('Y-m-d', $post_date) . ", must be on or after: " . gmdate('Y-m-d', $filter_date_next_day) . ")");
+                        return $result;
+                        
+                    case 'before':
+                        // Posts published BEFORE the specified date (exclusive)
+                        // "Before 25th" means posts up to 24th only
+                        if (empty($date_range['date'])) {
+                            return true;
+                        }
+                        $filter_date = $this->parse_date_string($date_range['date']);
+                        if ($filter_date === false) {
+                            $this->log('Could not parse filter date: ' . $date_range['date']);
+                            return true;
+                        }
+                        // Strictly before (post must be before midnight of the filter date)
+                        $result = $post_date < $filter_date;
+                        $this->log("Before filter (exclusive): post_date < filter_date? $result (post: " . gmdate('Y-m-d', $post_date) . ", must be before: " . gmdate('Y-m-d', $filter_date) . ")");
+                        return $result;
+                        
+                    case 'between':
+                        // Posts published BETWEEN start and end dates
+                        if (empty($date_range['startDate']) || empty($date_range['endDate'])) {
+                            $this->log('Missing start or end date for between filter');
+                            return true;
+                        }
+                        $start_date = $this->parse_date_string($date_range['startDate']);
+                        $end_date = $this->parse_date_string($date_range['endDate']);
+                        
+                        if ($start_date === false || $end_date === false) {
+                            $this->log('Could not parse start/end dates');
+                            return true;
+                        }
+                        
+                        // Add 23:59:59 to end date to include posts from that full day
+                        $end_date += (24 * 60 * 60 - 1);
+                        
+                        $result = $post_date >= $start_date && $post_date <= $end_date;
+                        $this->log("Between filter: start <= post_date <= end? $result (post: " . gmdate('Y-m-d', $post_date) . ", start: " . gmdate('Y-m-d', $start_date) . ", end: " . gmdate('Y-m-d', $end_date) . ")");
+                        return $result;
+                        
+                    default:
+                        return true;
+                }
+                
+            default:
+                return true;
+        }
+    }
+    
+    /**
+     * Parse date string in DD/MM/YYYY format to Unix timestamp
+     * 
+     * @param string $date_string Date in DD/MM/YYYY format
+     * @return int|false Unix timestamp or false on failure
+     */
+    private function parse_date_string($date_string) {
+        // Date format from React: DD/MM/YYYY
+        $parts = explode('/', $date_string);
+        if (count($parts) !== 3) {
+            return false;
+        }
+        
+        $day = intval($parts[0]);
+        $month = intval($parts[1]);
+        $year = intval($parts[2]);
+        
+        if (!checkdate($month, $day, $year)) {
+            return false;
+        }
+        
+        // Create timestamp at midnight of that date
+        return mktime(0, 0, 0, $month, $day, $year);
+    }
+    
+    /**
+     * Get settings from WordPress database
+     * Reads from the options saved by the React admin app
+     */
+    private function get_settings() {
+        $db_settings = get_option('instaread_player_settings', []);
+        
+        // $this->log('Loaded settings from database: ' . print_r($db_settings, true));
+        
+        // Build settings array with defaults
+        return [
+            'configured' => !empty($db_settings['configured']),
+            'show_audio_coming_soon' => array_key_exists('show_audio_coming_soon', $db_settings) ? (bool) $db_settings['show_audio_coming_soon'] : true,
+            'publication' => $db_settings['publication'] ?? sanitize_title(get_bloginfo('name')),
+            'custom_js_url' => $db_settings['custom_js_url'] ?? '',
+            'website_name' => $db_settings['website_name'] ?? get_bloginfo('name'),
+            'color' => $db_settings['color'] ?? '#9266D8',
+            'player_type' => $db_settings['player_type'] ?? '',
+            'player_design' => $db_settings['player_design'] ?? 'audio_centric',
+            'appearance' => $db_settings['appearance'] ?? 'Auto (Background)',
+            'player_label' => $db_settings['player_label'] ?? 'Listen to this article',
+            'disclaimer_enabled' => $db_settings['disclaimer_enabled'] ?? false,
+            'disclaimer_text' => $db_settings['disclaimer_text'] ?? '',
+            'disclaimer_text_color' => $db_settings['disclaimer_text_color'] ?? '#6B7280',
+            'display_ads' => $db_settings['display_ads'] ?? true,
+            'voice_ads' => $db_settings['voice_ads'] ?? true,
+            'injection_context' => $db_settings['injection_context'] ?? 'singular',
+            'use_custom_position' => $db_settings['use_custom_position'] ?? false,
+            'injection_rules' => $db_settings['injection_rules'] ?? [
+                [
+                    'target_selector' => '.entry-content',
+                    'insert_position' => 'prepend',
+                    'exclude_slugs' => []
+                ]
+            ],
+            'slot_css' => '',
+            
+            // Manage posts settings (for date filtering)
+            'manage_posts' => $db_settings['manage_posts'] ?? ['option' => 'enable_all'],
+        ];
+    }
+    
+    /**
+     * Enqueue player slot styles
+     */
+    public function enqueue_player_styles() {
+        // Reserve the player's final height per design + viewport so the swap from
+        // loader/placeholder to the real player produces no cumulative layout shift.
+        // Mobile-first (<650px) base values; the min-width:650px block sets desktop heights.
+        $css = '.instaread-player-slot { position: relative; display: block; }'
+            . '.instaread-player-slot[data-design="compact_player"] { min-height: 135px; }'
+            . '.instaread-player-slot[data-design="acoustic_player"] { min-height: 236px; }'
+            . '.instaread-player-slot[data-design="compact_acoustic_player"] { min-height: 188px; }'
+            . '@media (min-width: 650px) {'
+            . '.instaread-player-slot[data-design="compact_player"] { min-height: 85px; }'
+            . '.instaread-player-slot[data-design="acoustic_player"] { min-height: 160px; }'
+            . '.instaread-player-slot[data-design="compact_acoustic_player"] { min-height: 160px; }'
+            . '}';
+        // Register a dummy handle if not already registered so we can attach inline CSS.
+        if (!wp_style_is('instaread-player', 'registered')) {
+            wp_register_style('instaread-player', false, [], '1.0.0');
+        }
+        wp_enqueue_style('instaread-player');
+        wp_add_inline_style('instaread-player', $css);
+    }
+    
+    /**
+     * Main injection function - called by WordPress 'the_content' filter
+     * 
+     * @param string $content The post content
+     * @return string Modified content with player injected
+     */
+    public function inject_player($content) {
+        // Check 1: Plugin must be configured
+        if (!$this->settings['configured']) {
+            $this->log('Skipping injection: plugin not configured');
+            return $content;
+        }
+
+        // Check 1.5: Admin must explicitly opt in before any tags are injected.
+        // Defaults off so nothing (script, slot, or player) is added until the
+        // admin enables it — avoids layout shift while the service is being set up.
+        if (empty($this->settings['show_audio_coming_soon'])) {
+            $this->log('Skipping injection: show_audio_coming_soon is off');
+            return $content;
+        }
+
+        // Check 2: Not in admin, is main query
+        if (is_admin() || !is_main_query()) {
+            return $content;
+        }
+        
+        // Check 3: Post exists
+        global $post;
+        if (empty($post)) {
+            return $content;
+        }
+
+        // Check 3.5: Strictly check for 'post' type (no Pages)
+        if ($post->post_type !== 'post') {
+            return $content;
+        }
+        
+        // Check 4: Per-post enable/disable (from metabox)
+        $post_enabled = get_post_meta($post->ID, '_instaread_enabled', true);
+        if ($post_enabled === '0') {
+            $this->log('Skipping injection: disabled for post ID ' . $post->ID);
+            return $content;
+        }
+        
+        // Check 5: Check if current URL is excluded
+        $exclude_slugs = [];
+        foreach ($this->settings['injection_rules'] as $rule) {
+            if (!empty($rule['exclude_slugs']) && is_array($rule['exclude_slugs'])) {
+                $exclude_slugs = array_merge($exclude_slugs, $rule['exclude_slugs']);
+            }
+        }
+        
+        $request_uri_safe = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+        $current_slug = wp_parse_url($request_uri_safe, PHP_URL_PATH) ?? '';
+        $this->log('Current slug: ' . $current_slug);
+        
+        if ($exclude_slugs && in_array($current_slug, $exclude_slugs, true)) {
+            $this->log('Skipping injection for excluded slug: ' . $current_slug);
+            return $content;
+        }
+        
+        // Check 6: Injection context (singular posts only by default)
+        $ctx = $this->settings['injection_context'];
+        if ($ctx === 'singular' && !is_singular()) {
+            $this->log('Skipping injection: not singular context');
+            return $content;
+        }
+        
+        // Check 7: Date range filtering
+        if (!$this->should_inject_by_date($post)) {
+            $this->log('Skipping injection: post date outside allowed range');
+            return $content;
+        }
+        
+        // Build player HTML
+        $player_html = $this->render_single();
+        
+        // Inject player at specified position(s)
+        $use_custom = $this->settings['use_custom_position'];
+        
+        // DEBUG: Log injection settings
+        $this->log("Injection settings: use_custom_position=" . ($use_custom ? 'TRUE' : 'FALSE'));
+        // $this->log("Injection rules: " . print_r($this->settings['injection_rules'], true));
+        
+        foreach ($this->settings['injection_rules'] as $rule) {
+            $position = $rule['insert_position'] ?? 'prepend';
+            $target_selector = $rule['target_selector'] ?? '.entry-content';
+            
+            $this->log("Processing rule: selector='$target_selector', position='$position'");
+            
+            $content = $this->inject_at_position($content, $player_html, $position, $target_selector, $use_custom);
+        }
+        
+        return $content;
+    }
+    
+
+    
+    /**
+     * Render single player HTML
+     *
+     * @return string Player HTML
+     */
+    private function render_single() {
+        global $post;
+
+        $publicationRaw = $this->settings['publication'];
+        $publication = instaread_normalize_publication($publicationRaw);
+        $player_type = $this->settings['player_type'];
+        $color = $this->settings['color'];
+        $slot_css = $this->settings['slot_css'];
+        $show_attribution = !empty($this->settings['show_attribution']) ? 'true' : 'false';
+
+        // Get per-post voice if set
+        $selected_voice = get_post_meta($post->ID, '_instaread_selected_voice', true);
+        if (empty($selected_voice)) {
+            $selected_voice = '';
+        }
+
+        // Version cache-buster (changes every minute)
+        $version = floor(time() / 60) * 60000;
+
+        // Use post ID to create unique element IDs to prevent collisions on multi-post pages
+        $loader_id = 'instaread-loader-' . $post->ID;
+        $player_id = 'instaread-player-' . $post->ID;
+
+        $this->log("Rendering single player: publication=$publication (Raw: $publicationRaw), type=$player_type, color=$color");
+
+        // Determine script URL (Custom S3 or Default)
+        // Using direct S3 URL since instaread.co domain is not mapped yet
+        $script_url = !empty($this->settings['custom_js_url'])
+            ? $this->settings['custom_js_url'] . '?version=' . $version
+            : sprintf('https://s3.us-east-1.amazonaws.com/instaread-scripts/instaread.%s.js?version=%d', $publication, $version);
+
+        // HTML only — no <script> tag.
+        // data-design drives the per-design reserved height (see enqueue_player_styles) so
+        // the slot occupies the player's final height up front and the swap-in causes no shift.
+        $html = sprintf(
+            '<div class="instaread-player-slot" data-design="%s" style="%s">
+                <div class="instaread-loader" id="%s">
+                    <div class="instaread-bars">
+                        <div class="instaread-bar"></div>
+                        <div class="instaread-bar"></div>
+                        <div class="instaread-bar"></div>
+                        <div class="instaread-bar"></div>
+                        <div class="instaread-bar"></div>
+                    </div>
+                </div>
+                <instaread-player publication="%s" p_type="%s" color="%s" data-show-attribution="%s" style="display:none;" id="%s"></instaread-player>
+            </div>',
+            esc_attr($player_type),
+            esc_attr($slot_css),
+            esc_attr($loader_id),
+            esc_attr($publication),
+            esc_attr($player_type),
+            esc_attr($color),
+            esc_attr($show_attribution),
+            esc_attr($player_id)
+        );
+
+        // Per-post loader script. Emitted inline next to the slot (not via
+        // wp_add_inline_script) so it is guaranteed to print regardless of how/when
+        // the_content runs — wp_add_inline_script against the footer handle silently
+        // dropped the script in some render paths, leaving the loader spinning forever.
+        $inline_js = sprintf(
+            '(function(){function init(){var loader=document.getElementById(%1$s);var player=document.getElementById(%2$s);var script=document.createElement("script");script.type="module";script.src=%3$s;script.onload=function(){if(loader)loader.style.display="none";if(player)player.style.display="block";};script.onerror=function(){if(loader){loader.innerHTML="<div style=\\"color:#666;font-size:13px;font-family:sans-serif;padding:20px;text-align:center;line-height:1.5;\\">Audio generation in progress...<br>It might take a moment, please be patient!</div>";loader.style.background="#f9f9f9";}};document.head.appendChild(script);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}})();',
+            wp_json_encode($loader_id),
+            wp_json_encode($player_id),
+            wp_json_encode(esc_url_raw($script_url))
+        );
+
+        if (function_exists('wp_get_inline_script_tag')) {
+            $html .= wp_get_inline_script_tag($inline_js);
+        } else {
+            $html .= '<script>' . $inline_js . '</script>';
+        }
+
+        // Add disclaimer if enabled
+        if ($this->settings['disclaimer_enabled'] && !empty($this->settings['disclaimer_text'])) {
+            $html .= sprintf(
+                '<p class="instaread-disclaimer" style="font-size: 13px; color: %s; margin-top: 8px; text-align: center; word-wrap: break-word;">%s</p>',
+                esc_attr($this->settings['disclaimer_text_color']),
+                esc_html($this->settings['disclaimer_text'])
+            );
+        }
+
+        return $html;
+    }
+    
+    
+    /**
+     * Inject player HTML at specified position in content
+     * 
+     * @param string $content Post content
+     * @param string $player_html Player HTML to inject
+     * @param string $position Injection position
+     * @param string $target_selector CSS selector for custom positioning
+     * @param bool $use_custom Whether to use custom CSS selector positioning
+     * @return string Modified content
+     */
+    private function inject_at_position($content, $player_html, $position, $target_selector = '.entry-content', $use_custom = false) {
+        
+        // If using custom positioning with a CSS selector, try DOMDocument first
+        if ($use_custom && !empty($target_selector)) {
+            $result = $this->inject_with_selector($content, $player_html, $target_selector, $position);
+            if ($result !== false) {
+                $this->log("Custom selector injection succeeded at '$target_selector'.");
+                return $result;
+            }
+            // If selector-based injection failed (expected when selector is a theme wrapper),
+            // Log it and continue with position-based injection
+            $this->log("Custom selector '$target_selector' not found in content (likely a theme wrapper). Using position-based injection.");
+        }
+        
+        // Default positioning (or fallback)
+        switch ($position) {
+            case 'prepend':
+                $content = $player_html . $content;
+                $this->log("Prepended player markup.");
+                break;
+                
+            case 'append':
+                $content .= $player_html;
+                $this->log("Appended player markup.");
+                break;
+                
+            case 'before_element':
+                // Insert before first paragraph tag, fallback to prepend
+                if (preg_match('/<p\b[^>]*>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    $pos_start = $matches[0][1];
+                    $content = substr_replace($content, $player_html, $pos_start, 0);
+                    $this->log("Inserted player markup before first <p> element.");
+                } else {
+                    $content = $player_html . $content;
+                    $this->log("No <p> tag found; prepended player markup.");
+                }
+                break;
+                
+            case 'after_element':
+                // Insert after first closing </p>, fallback to append
+                if (preg_match('/<\/p>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    $pos_end = $matches[0][1] + strlen($matches[0][0]);
+                    $content = substr_replace($content, $player_html, $pos_end, 0);
+                    $this->log("Inserted player markup after first </p> element.");
+                } else {
+                    $content .= $player_html;
+                    $this->log("No </p> tag found; appended player markup.");
+                }
+                break;
+                
+            case 'inside_first_child':
+                // Insert immediately inside the first block-level element opening tag
+                if (preg_match('/<(div|section|article|p|blockquote)[^>]*>/i', $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    $pos_start = $matches[0][1] + strlen($matches[0][0]);
+                    $content = substr_replace($content, $player_html, $pos_start, 0);
+                    $this->log("Inserted player markup inside first child element.");
+                } else {
+                    $content = $player_html . $content;
+                    $this->log("No suitable element found; prepended player markup.");
+                }
+                break;
+                
+            case 'inside_last_child':
+            case 'inside_element':
+                // Insert before last closing block-level element tag
+                $pattern = '/<\/(div|section|article|p|blockquote)>/i';
+                if (preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE)) {
+                    $last = end($matches[0]);
+                    $pos_start = $last[1];
+                    $content = substr_replace($content, $player_html, $pos_start, 0);
+                    $this->log("Inserted player markup inside last child or element.");
+                } else {
+                    $content .= $player_html;
+                    $this->log("No closing container tag found; appended player markup.");
+                }
+                break;
+                
+            default:
+                // Unknown position - fallback to prepend (most common default)
+                $content = $player_html . $content;
+                $this->log("Unknown position '$position'; prepended player markup (default).");
+                break;
+        }
+        
+        return $content;
+    }
+    
+    /**
+     * Inject player using CSS selector to find target element
+     * 
+     * @param string $content Post content HTML
+     * @param string $player_html Player HTML to inject
+     * @param string $selector CSS selector (class or ID)
+     * @param string $position Where to inject relative to element (before_element, after_element, inside_first_child)
+     * @return string|false Modified content or false if selector not found
+     */
+    private function inject_with_selector($content, $player_html, $selector, $position) {
+        $this->log("Searching for custom selector: $selector, position: $position");
+        
+        if (empty($content)) {
+            return false;
+        }
+
+        // Use DOMDocument to parse HTML
+        $dom = new DOMDocument();
+        // Suppress warnings for malformed HTML
+        libxml_use_internal_errors(true);
+        // We use a body tag as a container to handle fragments correctly
+        $dom->loadHTML('<?xml encoding="UTF-8"><body>' . $content . '</body>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        
+        $xpath = new DOMXPath($dom);
+        
+        // Convert CSS selector to XPath
+        $xpath_query = $this->css_to_xpath($selector);
+        $this->log("XPath query: $xpath_query");
+        
+        $elements = $xpath->query($xpath_query);
+
+        if (!$elements || $elements->length === 0) {
+            $this->log("No elements found matching selector: $selector");
+            return false;
+        }
+        
+        // Get the first matching element
+        $target = $elements->item(0);
+        $this->log("Found target element: " . $target->nodeName);
+        
+        // Create the player element properly by loading it into its own DOM
+        $player_dom = new DOMDocument();
+        @$player_dom->loadHTML('<?xml encoding="UTF-8"><body>' . $player_html . '</body>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        
+        $player_nodes = [];
+        $body = $player_dom->getElementsByTagName('body')->item(0);
+        if ($body) {
+            foreach ($body->childNodes as $child) {
+                $player_nodes[] = $dom->importNode($child, true);
+            }
+        }
+        
+        if (empty($player_nodes)) {
+            $this->log("Failed to parse player HTML.");
+            return false;
+        }
+
+        // Create a fragment for the player nodes
+        $fragment = $dom->createDocumentFragment();
+        foreach ($player_nodes as $node) {
+            $fragment->appendChild($node);
+        }
+
+        // Inject based on position
+        switch ($position) {
+            case 'before_element':
+                $target->parentNode->insertBefore($fragment, $target);
+                break;
+            case 'after_element':
+                if ($target->nextSibling) {
+                    $target->parentNode->insertBefore($fragment, $target->nextSibling);
+                } else {
+                    $target->parentNode->appendChild($fragment);
+                }
+                break;
+            case 'inside_first_child':
+                if ($target->firstChild) {
+                    $target->insertBefore($fragment, $target->firstChild);
+                } else {
+                    $target->appendChild($fragment);
+                }
+                break;
+            default:
+                $target->parentNode->insertBefore($fragment, $target);
+                break;
+        }
+        $this->log("Inserted player at '$selector' using DOM manipulation.");
+
+        // Get the modified HTML from body
+        $body = $dom->getElementsByTagName('body')->item(0);
+        if ($body) {
+            $result = '';
+            foreach ($body->childNodes as $child) {
+                $result .= $dom->saveHTML($child);
+            }
+            return $result;
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Convert simple CSS selector to XPath
+     * Supports: .class, #id, tag.class, tag#id, tag
+     * 
+     * @param string $selector CSS selector
+     * @return string XPath query
+     */
+    private function css_to_xpath($selector) {
+        $selector = trim($selector);
+        
+        // Split by space to handle descendant selectors (e.g., ".parent .child")
+        $parts = preg_split('/\s+/', $selector);
+        $xpath_parts = [];
+        
+        foreach ($parts as $part) {
+            // Handle ID selector: #my-id
+            if (preg_match('/^#([\w-]+)$/', $part, $matches)) {
+                $xpath_parts[] = "*[@id='" . $matches[1] . "']";
+                continue;
+            }
+            
+            // Handle class selector: .my-class
+            if (preg_match('/^\.([\w-]+)$/', $part, $matches)) {
+                $xpath_parts[] = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[1] . " ')]";
+                continue;
+            }
+            
+            // Handle tag with ID: div#my-id
+            if (preg_match('/^([\w]+)#([\w-]+)$/', $part, $matches)) {
+                $xpath_parts[] = $matches[1] . "[@id='" . $matches[2] . "']";
+                continue;
+            }
+            
+            // Handle tag with class: div.my-class
+            if (preg_match('/^([\w]+)\.([\w-]+)$/', $part, $matches)) {
+                $xpath_parts[] = $matches[1] . "[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[2] . " ')]";
+                continue;
+            }
+            
+            // Handle plain tag: div, article, section
+            if (preg_match('/^[\w]+$/', $part)) {
+                $xpath_parts[] = $part;
+                continue;
+            }
+            
+            // Fallback for unknown parts (treat as class)
+            $xpath_parts[] = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $part . " ')]";
+        }
+        
+        // Join with descendant separator
+        // Note: The first part should start with //
+        return "//" . implode("//", $xpath_parts);
+    }
+}
+
+// Initialize the player injector
+InstareadPlayerInjector::init();

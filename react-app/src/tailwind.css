@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0085E6;
+  --color-primary-foreground: #FFFFFF;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+#instaread-admin-root,
+#instaread-admin-root h1,
+#instaread-admin-root h2,
+#instaread-admin-root h3,
+#instaread-admin-root h4,
+#instaread-admin-root h5,
+#instaread-admin-root h6,
+#instaread-admin-root p,
+#instaread-admin-root span,
+#instaread-admin-root div,
+#instaread-admin-root button {
+  font-family: var(--font-sans) !important;
+}
+
+/* Override WordPress core p tag styles globally */
+#instaread-admin-root p {
+  margin: 0;
+}
+
+/* Override WordPress .wrap h1, h2, h3 font-weight - WordPress sets font-weight: 400 */
+/* Explicitly set font-weight for Tailwind utility classes to override WordPress styles */
+#instaread-admin-root .font-bold,
+.wrap #instaread-admin-root .font-bold {
+  font-weight: 700 !important;
+}
+
+#instaread-admin-root .font-semibold,
+.wrap #instaread-admin-root .font-semibold {
+  font-weight: 600 !important;
+}
+
+#instaread-admin-root .font-medium,
+.wrap #instaread-admin-root .font-medium {
+  font-weight: 500 !important;
+}
+
+/* Override WordPress admin font-size defaults so Tailwind size utilities win */
+#instaread-admin-root .text-base,
+.wrap #instaread-admin-root .text-base {
+  font-size: 1rem !important;
+  line-height: 1.5rem !important;
+}
+
+#instaread-admin-root .text-sm,
+.wrap #instaread-admin-root .text-sm {
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+}
+
+#instaread-admin-root .text-xs,
+.wrap #instaread-admin-root .text-xs {
+  font-size: 0.75rem !important;
+  line-height: 1rem !important;
+}
+
+#instaread-admin-root .text-lg,
+.wrap #instaread-admin-root .text-lg {
+  font-size: 1.125rem !important;
+  line-height: 1.75rem !important;
+}
+
+/* Force Radix accordion trigger <button> to inherit Tailwind styles instead of WP admin button defaults */
+#instaread-admin-root button[data-radix-collection-item] {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+
+/* Custom smooth scrolling */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Smooth transitions for all interactive elements */
+button,
+input,
+select,
+textarea {
+  transition: all 0.2s ease-in-out;
+}
+
+/* Stepper Animations */
+@keyframes fillGreen {
+  from {
+    background-color: white;
+  }
+
+  to {
+    background-color: #22c55e;
+  }
+}
+
+@keyframes drawCheckmark {
+  from {
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fillLine {
+  from {
+    width: 0%;
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes fillBlue {
+  from {
+    background-color: white;
+  }
+
+  to {
+    background-color: #2563eb;
+  }
+}
+
+@keyframes scaleIn {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+
+  50% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-fill-green {
+  animation: fillGreen 0.5s ease-out forwards;
+}
+
+.animate-checkmark {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: drawCheckmark 0.6s ease-out 0.3s forwards;
+}
+
+.animate-fill-line {
+  animation: fillLine 0.4s ease-out forwards;
+}
+
+.animate-fill-blue {
+  animation: fillBlue 0.5s ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.4s ease-out forwards;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slideIn 0.3s ease-out forwards;
+}

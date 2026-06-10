@@ -1,0 +1,161 @@
+import { PlayerPreviewProps } from "@/types";
+import "../styles/instaread-player.css";
+import { AcousticPlayer } from "./players/AcousticPlayer";
+import { CompactPlayer } from "./players/CompactPlayer";
+import { CompactAcousticPlayer } from "./players/CompactAcousticPlayer";
+import type { PlayerDesignProps } from "./players/AcousticPlayer";
+import _defaultAdImage from "../assets/default_ad.png";
+// Resolve default_ad.png via WordPress-injected plugin URL (avoids broken absolute /assets/ path)
+declare const INSTAREAD_DATA: { assetsBaseUrl?: string } | undefined;
+const defaultAdImage =
+  typeof INSTAREAD_DATA !== 'undefined' && INSTAREAD_DATA?.assetsBaseUrl
+    ? INSTAREAD_DATA.assetsBaseUrl + 'assets/default_ad.png'
+    : _defaultAdImage;
+import { useAudioPreview } from "../hooks/useAudioPreview";
+
+export default function PlayerPreview({
+  variant,
+  disclaimerText,
+  disclaimerTextColor,
+  showAttribution,
+  playerDesign,
+  playerLabel,
+  playerBackgroundColor,
+  playerColour,
+  playerLabelColor,
+  waveformPlayedColor,
+  waveformUnplayedColor,
+  advertisementText,
+  advertisementTextColor,
+  timestampsColor,
+  appearance,
+  playerUrl,
+  playButtonHoverColor,
+  playButtonHoverColorEnabled,
+}: PlayerPreviewProps) {
+  // Extract audio_url from playerUrl (built by usePlayerUrl with a random voice)
+  const audioUrl = (() => {
+    try {
+      const params = new URLSearchParams(playerUrl.split("?")[1] ?? "");
+      return params.get("audio_url") ?? "";
+    } catch {
+      return "";
+    }
+  })();
+
+  const defaultLabel = playerLabel || "Listen to this article";
+  const controller = useAudioPreview(audioUrl, defaultLabel);
+
+  const isDark = appearance === "Dark";
+  const bgColor = isDark ? "#1A1A1A" : (playerBackgroundColor ?? "#FFFFFF");
+
+  const widgetClass =
+    variant === "mobile" ? "instaread-widget-mobile" : "instaread-widget-desktop";
+
+  const isCompact = playerDesign === "compact_player";
+
+  // CSS custom properties — drive all colors in the player HTML/CSS
+  const cssVars = {
+    "--primary-color": playerColour ?? "#0085e6",
+    "--player-label-color": playerLabelColor ?? "#000000",
+    "--initial-waveform-color": waveformPlayedColor ?? "#010101",
+    "--track-unfinished-bg-color": waveformUnplayedColor ?? "#6B7280",
+    "--advertisement-text-color": isDark
+      ? "#ffffff"
+      : (advertisementTextColor ?? "#000000"),
+    "--speed-time-current-color": isDark
+      ? "#ffffff"
+      : (timestampsColor ?? "#000000"),
+    "--font-family": "Sans-Serif",
+    "--default-ad-bg": `url(${defaultAdImage})`,
+    "--rollover-color": (playButtonHoverColorEnabled && playButtonHoverColor)
+      ? playButtonHoverColor
+      : (playerColour ?? "#0085e6"),
+  } as React.CSSProperties;
+
+  const playerProps: PlayerDesignProps = {
+    widgetClass,
+    primaryColor: playerColour ?? "#0085e6",
+    playerLabel: controller.label,
+    advertisementText: advertisementText || "Sponsored By",
+    cssVars,
+    isDark,
+    controller,
+    showAttribution: !!showAttribution,
+  };
+
+  return (
+    <div className="p-4 bg-gray-50">
+      <h3 className="text-sm font-semibold mb-3 text-gray-900">
+        {variant === "mobile" ? "Mobile" : "Desktop"} Preview
+      </h3>
+      <div
+        className={`p-4 ${
+          variant === "mobile"
+            ? "preview-mobile-container"
+            : "preview-desktop-container"
+        } overflow-visible`}
+        style={{
+          backgroundColor: bgColor,
+          boxShadow:
+            "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        }}
+      >
+        {playerDesign === "custom_branding" ? (
+          <div className="flex flex-col items-center justify-center py-8 px-4 bg-gray-50">
+            <p className="text-base font-semibold text-gray-900 mb-4 text-center">
+              Looking for custom branding? Contact us today!!
+            </p>
+            <a
+              href="https://mail.google.com/mail/?view=cm&fs=1&to=support@instaread.com&su=Custom%20Branding%20Inquiry"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-white font-medium px-6 py-2 rounded-md transition-opacity hover:opacity-90 inline-block"
+              style={{
+                background:
+                  "linear-gradient(101.05deg, #0085E6 -18.58%, #0077CD 129.42%)",
+                color: "#ffffff",
+                textDecoration: "none",
+                border: "none",
+                cursor: "pointer",
+                fontSize: "14px",
+                fontWeight: "500",
+              }}
+            >
+              Submit Email
+            </a>
+          </div>
+        ) : (
+          <div className="instaread-player-slot">
+            <div
+              className={`instaread-audio-player design-${playerDesign ?? "acoustic_player"} ${isCompact ? "is-compact" : ""}`}
+              role="region"
+              aria-label="Audio article player"
+            >
+              {playerDesign === "compact_player" ? (
+                <CompactPlayer {...playerProps} />
+              ) : playerDesign === "compact_acoustic_player" ? (
+                <CompactAcousticPlayer {...playerProps} />
+              ) : (
+                <AcousticPlayer {...playerProps} />
+              )}
+            </div>
+          </div>
+        )}
+
+        {disclaimerText && (
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center" }} className="mt-2 w-full">
+            <p
+              className={`text-[13px] text-center break-words disclaimer-gotham ${
+                isCompact ? "max-w-[640px]" : ""
+              }`}
+              style={{ color: disclaimerTextColor || "#4B5563", textAlign: "center" }}
+            >
+              {disclaimerText}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

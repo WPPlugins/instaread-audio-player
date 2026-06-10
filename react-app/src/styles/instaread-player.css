@@ -1,0 +1,1349 @@
+/* =====================================================================
+   INSTAREAD PLAYER PREVIEW STYLES
+   Exact port from production JSP:
+     - instaread_widget_playlist.css  (shared base)
+     - standard_wordpress_ac_player.jsp inline <style> block
+   All widget rules scoped to .instaread-player-slot to prevent
+   WordPress admin style bleed.
+   ===================================================================== */
+
+/* ── Outer preview containers (preview sizing) ───────────────────────── */
+
+.instaread-audio-player {
+  width: 100%;
+  margin: 0 0 16px !important;
+  box-sizing: border-box;
+  position: relative;
+  overflow: visible !important;
+}
+
+.preview-mobile-container {
+  max-width: 100% !important;
+  margin: 0 auto;
+}
+
+
+/* acoustic/compact-acoustic desktop audio container height (not compact_player) */
+.instaread-player-slot .instaread-audio-player:not(.design-compact_player) .instaread-widget-desktop #widget-audio-container {
+  height: 150px;
+}
+.preview-mobile-container .instaread-audio-player {
+  height: 218.4px !important;
+  min-height: 218.4px !important;
+  overflow: visible !important;
+  width: 610px !important;
+}
+
+.preview-desktop-container {
+  width: 780px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  overflow: visible !important;
+  min-height: 146px;
+}
+
+/* Acoustic player desktop: exact 146px height */
+.preview-desktop-container .instaread-audio-player.design-acoustic_player,
+.preview-desktop-container .instaread-audio-player:not(.is-compact):not(.design-compact_acoustic_player) {
+  height: 146px !important;
+  min-height: 146px !important;
+}
+
+.preview-desktop-container .instaread-audio-player {
+  overflow: visible !important;
+}
+
+
+/* compact_player heights — 110px gives room for controls overflow below 78.4px widget */
+.instaread-audio-player.is-compact:not(.design-compact_acoustic_player) {
+  height: 80px !important;
+  overflow: visible !important;
+}
+
+@media screen and (max-width: 833px) {
+  .preview-desktop-container .instaread-audio-player.is-compact:not(.design-compact_acoustic_player) {
+    height: 144px !important;
+    overflow: visible !important;
+  }
+}
+
+.preview-mobile-container .instaread-audio-player.is-compact:not(.design-compact_acoustic_player) {
+  height: 134px !important;
+  min-height: 134px !important;
+}
+
+
+/* compact_acoustic heights */
+.instaread-audio-player.design-compact_acoustic_player {
+  min-height: 144px !important;
+}
+
+.preview-mobile-container .instaread-audio-player.design-compact_acoustic_player {
+  height: 180.4px !important;
+  min-height: 180.4px !important;
+}
+
+@media screen and (max-width: 833px) {
+  .instaread-audio-player.design-compact_acoustic_player {
+    height: 188px !important;
+    min-height: 188px !important;
+  }
+}
+
+/* compact_acoustic internal sizing — matches standard_wordpress_reduced_ac.jsp */
+.instaread-audio-player.design-compact_acoustic_player .instaread-widget-mobile {
+  height: 186.4px;
+}
+
+.instaread-audio-player.design-compact_acoustic_player .instaread-widget-mobile .widget-audio-container {
+  padding-top: 24px;
+  box-sizing: border-box;
+}
+
+.instaread-audio-player.design-compact_acoustic_player .instaread-widget-mobile .parent-ad-container {
+  height: auto;
+  margin-top: 4px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-bottom: 4px;
+}
+
+.instaread-audio-player.design-compact_acoustic_player .instaread-widget-mobile .widget-ads-container {
+  height: 50px;
+  min-height: 50px;
+  width: auto;
+  min-width: unset;
+}
+
+/* .logo row inside compact acoustic — override absolute pby-container positioning */
+.instaread-audio-player.design-compact_acoustic_player .logo .pby-container {
+  position: static;
+  bottom: auto;
+  right: auto;
+}
+
+
+@media (min-width: 600px) {
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop {
+    height: 140px;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop #widget-audio-container {
+    width: 53.5%;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop .parent-ad-container {
+    width: 46.5%;
+    height: auto;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop .widget-ads-container {
+    height: 88.4px;
+    min-height: 88.4px;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop .widget-audio-inner-container {
+    height: 50px;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop .flexible-seekbar {
+    height: 50px;
+  }
+
+  .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop .audioPrimaryWaves {
+    height: 50px;
+  }
+}
+
+/* ── Player slot / root containers ──────────────────────────────────── */
+
+.instaread-player-slot {
+  width: 100%;
+  overflow: visible;
+  position: relative;
+  padding: 0px;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#instaread-admin-root {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.wrap {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+#instaread-admin-root p.disclaimer-gotham {
+  font-family: 'Sans-Serif' !important;
+}
+
+/* =====================================================================
+   WIDGET CSS — exact copy of instaread_widget_playlist.css + JSP inline
+   ===================================================================== */
+
+/* ── Base reset for widget ───────────────────────────────────────────── */
+
+.instaread-player-slot .instaread-widget {
+  box-sizing: border-box;
+  font-family: var(--font-family, 'Gotham Narrow OP', Sans-Serif);
+}
+
+/* ── Layout containers (from instaread_widget_playlist.css) ──────────── */
+
+.instaread-player-slot .widget-audio-container {
+  position: relative;
+}
+
+.instaread-player-slot .widget-audio-inner-container {
+  align-items: center;
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.instaread-player-slot .audioplayer-middle-container-1 {
+  flex: 1;
+  text-align: left;
+  z-index: 1;
+}
+
+.instaread-player-slot .left-container {
+  padding: 0rem;
+  width: auto;
+}
+
+.instaread-player-slot .button-container,
+.instaread-player-slot .button-container-selected {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+.instaread-player-slot .circle-block {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+/* circular-button: base from instaread_widget_playlist.css
+   box-shadow overridden to none by JSP inline style */
+.instaread-player-slot .circular-button {
+  border-radius: 32px;
+  box-shadow: none;
+  height: 50px;
+  position: absolute;
+  width: 50px;
+}
+
+.instaread-player-slot .play-icon-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.instaread-player-slot .play-icon-inner-container {
+  margin-top: 0px;
+  margin-left: 0px;
+  height: 50px;
+  display: block;
+  position: relative;
+}
+
+/* Play / replay icons — exact match of JSP background rules */
+.instaread-player-slot .icon-playmbg {
+  background: url('../assets/icon-playmbg.png') no-repeat;
+  background-position: 57% 51%;
+  background-size: auto;
+  width: 50px;
+  height: 50px;
+}
+
+.instaread-player-slot .icon-replaymbg {
+  background: url('../assets/icon-replaymbg.png') no-repeat;
+  background-position: center;
+  background-size: auto;
+  width: 50px;
+  height: 50px;
+}
+
+.instaread-player-slot .icon-pause {
+  background: url('../assets/icon-pause.png') no-repeat;
+  background-position: center;
+  background-size: auto;
+  width: 50px;
+  height: 50px;
+}
+
+.instaread-player-slot .icon-replay {
+  background: url('../assets/icon-replay.png') no-repeat;
+  background-position: center;
+  background-size: auto;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+
+/* Spinner (loading state) — matches production JSP spinner */
+.instaread-player-slot .spinner {
+  /* sits inside circular-button which provides the primary-color background */
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(to right, #ffffff 16%, rgba(226, 245, 255, 0) 58%);
+  animation: load3 1.4s infinite linear;
+  position: relative;
+}
+.instaread-player-slot .spinner::before {
+  content: "";
+  width: 50%;
+  height: 50%;
+  background: #ffffff;
+  border-radius: 100% 0 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.instaread-player-slot .spinner::after {
+  content: "";
+  width: 50%;
+  height: 50%;
+  border-radius: 50%;
+  background: var(--primary-color);
+  margin: auto;
+  position: absolute;
+  top: 0; left: 0; bottom: 0; right: 0;
+}
+@keyframes load3 {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Desktop waveform heights — applied unconditionally by class, not media query,
+   because the WP admin preview column is narrower than 600px */
+.instaread-player-slot .instaread-widget-desktop .flexible-seekbar {
+  height: 50px !important;
+}
+.instaread-player-slot .instaread-widget-desktop .widget-audio-inner-container {
+  height: 80px !important;
+}
+.instaread-player-slot .instaread-widget-desktop .audioPrimaryWaves {
+  height: 50px !important;
+}
+.instaread-player-slot .instaread-widget-desktop #audioWaveform {
+  height: 50px !important;
+  min-height: 50px !important;
+}
+
+.instaread-player-slot .flexible-seekbar {
+  -moz-appearance: none;
+  -webkit-appearance: none;
+  background-color: unset;
+  border: unset;
+  border-radius: 6px;
+  flex: 1 1 0;
+  font-size: unset;
+  height: 50px;
+  outline: none;
+  padding: 0;
+  width: 0;
+  min-width: 0;
+}
+
+.instaread-player-slot .audio-display {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+
+.instaread-player-slot .pointer {
+  cursor: pointer;
+}
+
+.instaread-player-slot .clear-margin-top {
+  margin-top: 0 !important;
+}
+
+/* ── Audio text + speed (from instaread_widget_playlist.css + JSP inline) */
+
+.instaread-player-slot .audio-primary-text {
+  font-family: var(--font-family, 'Gotham Narrow OP', Sans-Serif);
+  font-size: 15px !important;
+  text-align: left;
+  color: var(--player-label-color, #344341);
+}
+
+.instaread-player-slot #audioPrimaryText {
+  color: var(--player-label-color) !important;
+}
+
+.instaread-player-slot .speed-current-time,
+.instaread-player-slot .current {
+  color: var(--speed-time-current-color, #000) !important;
+  font-size: 8px;
+  margin-top: 0;
+  height: 10px;
+}
+
+.instaread-player-slot .advertisementText {
+  color: var(--advertisement-text-color, #000) !important;
+  font-size: 12px !important;
+  font-family: var(--font-family, Sans-Serif);
+}
+
+/* compact_acoustic: .logo row sits below the ad image — matches JSP .logo div */
+.instaread-player-slot .logo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 239px;
+  padding: 2px 4px;
+  box-sizing: border-box;
+}
+
+/* ── Color utility classes ───────────────────────────────────────────── */
+
+.instaread-player-slot .provider-primary {
+  color: var(--primary-color);
+}
+
+.instaread-player-slot .provider-primary-background {
+  background: var(--primary-color) !important;
+}
+
+.instaread-player-slot #buttonPlayPause:hover .provider-primary-background {
+  background: var(--rollover-color, var(--primary-color)) !important;
+}
+
+/* provider-secondary-background = widget audio section background.
+   In production JSP this gets background-color: var(--primary-color)
+   but only for non-default scenarios. For the preview we keep it white/transparent
+   as the outer bg-color on the wrapper div sets the background. */
+.instaread-player-slot .provider-secondary-background {
+  background-color: transparent;
+}
+
+.instaread-player-slot .provider-primary-border {
+  border: solid 4px var(--primary-color);
+}
+
+.instaread-player-slot .speed-text-hover {
+  color: var(--speed-time-color, #344341);
+}
+
+/* ── Ad container ────────────────────────────────────────────────────── */
+
+/* Base from instaread_widget_playlist.css */
+.instaread-player-slot .widget-ad-container {
+  height: auto;
+  margin-top: 0px;
+  background-image: linear-gradient(135deg, #498981 0%, #0d3131 100%);
+  box-shadow: inset 0 -5px 5px 0 rgba(0, 0, 0, 0.25);
+  border-radius: 0px;
+  cursor: pointer;
+}
+
+/* JSP inline override — default ad image, exact values from JSP */
+.instaread-player-slot .widget-ad-container {
+  cursor: pointer;
+  height: 35px;
+  background-image: var(--default-ad-bg, none);
+  background-size: contain;
+  width: 250px;
+  background-repeat: no-repeat;
+  -webkit-background-repeat: no-repeat;
+  -moz-background-repeat: no-repeat;
+  -o-background-repeat: no-repeat;
+  background-position: center;
+  -webkit-background-size: contain;
+  -moz-background-size: contain;
+  -o-background-size: contain;
+  box-shadow: none !important;
+}
+
+.instaread-player-slot .default-instaread-ad-container {
+  margin-left: 0px;
+  margin-bottom: 0px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.instaread-player-slot .widget-ads-container {
+  padding: 1px;
+}
+
+.instaread-player-slot .parent-ad-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Powered by logo ─────────────────────────────────────────────────── */
+
+.instaread-player-slot .pby-container {
+  cursor: pointer;
+  z-index: 9999;
+  position: absolute;
+  bottom: 3%;
+  right: 3.14%;
+}
+
+.instaread-player-slot .pby-container .pb-instaread-logo {
+  height: 12px;
+  opacity: 0.6;
+  width: auto;
+}
+
+/* ── Icon / control styles ───────────────────────────────────────────── */
+
+.instaread-player-slot .icon-audio-controls {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.instaread-player-slot .audio-contorls_c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+}
+
+.instaread-player-slot .icon-backward_15,
+.instaread-player-slot .icon-farward_15 {
+  cursor: pointer;
+}
+
+.instaread-player-slot .instaread-logo {
+  width: 5rem !important;
+}
+
+/* ── Waveform bars ───────────────────────────────────────────────────── */
+
+.instaread-player-slot .audioPrimaryWaves {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.instaread-player-slot #audioWaveform {
+  width: 100%;
+  height: 100%;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+}
+
+.instaread-player-slot .waveform-bar {
+  width: 4px;
+  /* Production JS sets bar color to --initial-waveform-color on load */
+  background-color: var(--initial-waveform-color, #010101);
+  border-radius: 10px;
+  flex-shrink: 0;
+  opacity: 1;
+  pointer-events: none;
+  animation: fadeInBar 0.3s ease-in-out;
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes fadeInBar {
+  0% { opacity: 0; transform: scaleY(0.5); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+
+/* Waveform playback states — matches production JSP */
+.instaread-player-slot .waveform-bar.played {
+  background-color: var(--primary-color);
+  transition: background-color 0.15s ease;
+}
+.instaread-player-slot .waveform-bar.played::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 100%;
+  background-color: var(--primary-color);
+  border-radius: 10px;
+  z-index: 1;
+}
+.instaread-player-slot .waveform-bar.filling {
+  background-color: var(--track-unfinished-bg-color);
+  transition: background-color 0.2s ease;
+}
+.instaread-player-slot .waveform-bar.filling::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: var(--fill-percentage, 0%);
+  background-color: var(--primary-color);
+  border-radius: 3px;
+  transition: width 0.15s ease;
+  z-index: 1;
+}
+
+/* ── MOBILE widget ───────────────────────────────────────────────────── */
+
+.instaread-player-slot .instaread-widget-mobile {
+  width: 99%;
+  height: 218.4px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0px 1px 5px 0px rgba(81,87,103,0.12),
+              0px 2px 2px 0px rgba(81,87,103,0.14),
+              0px 3px 1px -2px rgba(81,87,103,0.20);
+              justify-content: space-evenly;
+}
+
+.instaread-player-slot .instaread-widget-mobile .widget-audio-container {
+  flex: 0 0 auto;
+  position: relative;
+  height: 100px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .widget-audio-inner-container {
+  margin-top: 0px !important;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audioplayer-middle-container-1 {
+  padding-right: 1rem !important;
+  padding-left: 0.5rem !important;
+  padding-bottom: 0rem;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.instaread-player-slot .instaread-widget-mobile .left-container {
+  margin-left: 1rem;
+}
+
+.instaread-player-slot .instaread-widget-mobile .circular-button {
+  position: relative;
+  width: 50px;
+  height: 50px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .play-icon-inner-container {
+  margin-top: 0px;
+  margin-left: 0px;
+  height: 50px !important;
+  display: block;
+}
+
+.instaread-player-slot .instaread-widget-mobile .pby-container {
+  cursor: pointer;
+  z-index: 9999;
+  position: absolute;
+  right: 4.14%;
+  bottom: -9px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .pby-container .pb-instaread-logo {
+  width: auto;
+  opacity: 0.2;
+  height: 14px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .instaread-logo {
+  width: 5rem !important;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio_control_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 135px;
+  position: absolute;
+  left: 95px;
+  bottom: 6px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio-contorls_c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio_control_containers {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio-display {
+  margin-top: 18px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .flexible-seekbar {
+  padding: 0.0319rem 0;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio-control-1 {
+  height: 1rem;
+  margin-right: auto;
+  width: 95.126%;
+}
+
+.instaread-player-slot .instaread-widget-mobile .icon-farward_15,
+.instaread-player-slot .instaread-widget-mobile .icon-backward_15 {
+  cursor: pointer;
+}
+
+.instaread-player-slot .instaread-widget-mobile .icon-backward_15 {
+  padding-top: 5px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .icon-farward_15 {
+  padding-top: 5px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .icon-backward_15 #back_15 {
+  width: 20px;
+  height: 18px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .icon-farward_15 #far_15 {
+  width: 20px;
+  height: 18px;
+}
+
+/* JSP inline overrides for mobile */
+.instaread-player-slot .instaread-widget-mobile .audioPrimaryWaves {
+  height: 50px;
+}
+
+.instaread-player-slot .instaread-widget-mobile #audioWaveform {
+  height: 50px;
+  min-height: 50px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .audio-primary-text {
+  font-size: 14px !important;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 15px;
+  padding-left: 1.2rem;
+}
+ .instaread-player-slot .instaread-widget-mobile #containerSpeed{
+  margin-top: -10px !important;
+ }
+/* mobile controls row — absolutely positioned over audio container (same slot as label) */
+.instaread-player-slot .instaread-widget-mobile .audio-controls-row {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 10px;
+  align-items: center;
+  padding: 0 1.2rem;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.instaread-player-slot .instaread-widget-mobile .widget-ads-container {
+  width: 320px;
+  min-width: 320px;
+  height: 100px;
+  display: flex;
+  justify-content: center;
+  position: relative;
+  align-items: center;
+}
+
+.instaread-player-slot .instaread-widget-mobile .parent-ad-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  padding-bottom: 8px;
+  margin-top:-8px;
+}
+
+.instaread-player-slot .instaread-widget-mobile .widget-audio-container {
+  position: relative;
+}
+
+.instaread-player-slot .instaread-widget-mobile .widget-ad-container {
+  margin-top: 0px !important;
+}
+
+.instaread-player-slot .instaread-widget-mobile .advertisementText {
+  font-size: 12px !important;
+  font-family: var(--font-family, Sans-Serif);
+  width: 100%;
+}
+
+.instaread-player-slot .instaread-audio-player.design-acoustic_player .instaread-widget-mobile .advertisementText {
+  margin-left: 2.5rem;
+}
+
+/* ── DESKTOP widget (@media min-width: 600px) ────────────────────────── */
+
+@media all and (min-width: 600px) {
+
+  .instaread-player-slot .instaread-widget-desktop {
+    width: 99%;
+    height: 140px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    box-shadow: 0px 1px 5px 0px rgba(81,87,103,0.12),
+                0px 2px 2px 0px rgba(81,87,103,0.14),
+                0px 3px 1px -2px rgba(81,87,103,0.20);
+  }
+
+  /* Audio section: 65% width, 55px top-padding for controls row */
+  .instaread-player-slot .instaread-widget-desktop #widget-audio-container {
+    width: 65%;
+    min-width: 278.4px;
+    padding: 0px 10px;
+    border-bottom: 0;
+    position: relative;
+    padding-top: 30px;
+    padding-left: 0px !important;
+  }
+
+  /* Ad section: 52% width (exact from JSP) */
+  .instaread-player-slot .instaread-widget-desktop .parent-ad-container {
+    width: 52%;
+    padding: 0px 10px;
+    border-bottom: 0;
+    height: 132px;
+    padding-left: 0px !important;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+     margin-top: -29px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .widget-ads-container {
+    width: 320px;
+    min-width: 320px;
+    min-height: 100px;
+    height: 100px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .left-container {
+    margin-left: 0.3rem;
+  }
+
+  .instaread-player-slot .default-instaread-ad-container {
+    height: 42px !important;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* Desktop circular-button: position relative (overrides base absolute) */
+  .instaread-player-slot .instaread-widget-desktop .circular-button {
+    height: 50px;
+    width: 50px;
+    position: relative;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .pby-container {
+    cursor: pointer;
+    z-index: 9999;
+    position: absolute;
+    right: 3.2%;
+    bottom: 15px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .pby-container .pb-instaread-logo {
+    opacity: 0.2;
+    height: 14px;
+    width: auto;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .instaread-logo {
+    width: 48px;
+  }
+
+  /* audio-primary-text: absolute at top of audio container */
+  .instaread-player-slot .instaread-widget-desktop .audio-primary-text {
+    font-size: 15px !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 32px;
+    padding-left: 1rem;
+  }
+
+  /* desktop audioplayer-middle-container-1 (from JSP inline) */
+  .instaread-player-slot .instaread-widget-desktop .audioplayer-middle-container-1 {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem !important;
+    padding-bottom: 0rem;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    height: auto;
+    overflow: hidden;
+  }
+
+  .instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop #containerSpeed {
+    margin-top: -10px !important;
+  }
+
+  .instaread-player-slot .instaread-audio-player.design-acoustic_player .instaread-widget-desktop #containerSpeed,
+  .instaread-player-slot .instaread-audio-player.design-compact_acoustic_player .instaread-widget-desktop #containerSpeed {
+    margin-top: 0 !important;
+  }
+
+  /* Controls row absolutely positioned over audio container */
+  .instaread-player-slot .instaread-widget-desktop .audio-controls-row {
+    display: flex;
+    justify-content: space-between;
+    position: absolute;
+    top: 0;
+    left: 0;
+    height:25px;
+    align-items: center;
+    padding: 0 1.2rem;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audio_control_containers {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audio-contorls_c {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2em;
+    margin-left: 81px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audio_control_container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 135px;
+    position: absolute;
+    left: 75px;
+    bottom: -2px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .widget-audio-inner-container {
+    margin-top: 0px !important;
+    margin-left: 10px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .play-icon-inner-container {
+    margin-top: 0px;
+    margin-left: 0px;
+    height: 50px;
+    display: block;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .flexible-seekbar {
+    padding: 0;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audio-control-1 {
+    width: 101.03%;
+    height: 1rem;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audio-display {
+    margin-top: 19px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .icon-backward_15 {
+    padding-top: 5px;
+    cursor: pointer;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .icon-farward_15 {
+    padding-top: 5px;
+    cursor: pointer;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .icon-backward_15 #back_15 {
+    width: 20px;
+    height: 18px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .icon-farward_15 #far_15 {
+    width: 20px;
+    height: 18px;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .speed-current-time {
+    margin-right: 0.1rem;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .advertisementText {
+    font-size: 12px !important;
+    font-family: var(--font-family, Sans-Serif);
+    margin-left: 2rem;
+    width: 87%;
+  }
+
+  .instaread-player-slot .instaread-widget-desktop .audioPrimaryWaves {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+ 
+  .instaread-player-slot .instaread-widget-desktop .widget-ad-container {
+    cursor: pointer;
+    margin-top: -5px !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   COMPACT PLAYER — exact port of instaread_new_widget_playlist.css
+   + standard_wordpress_compact_player.jsp inline styles
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Compact player: audio-controls-row not used */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-controls-row {
+  display: none !important;
+}
+
+/* ── Shared (mobile + desktop) ──────────────────────────────────────── */
+
+/* audio-primary-text: plain flow text, no absolute positioning */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-primary-text {
+  position: static !important;
+  height: auto !important;
+  width: auto !important;
+  top: auto !important;
+  left: auto !important;
+  padding-left: 0 !important;
+  font-size: 20px !important;
+  box-sizing: content-box;
+  /* display controlled by React inline style — no !important here */
+}
+
+/* pby-container: absolute bottom-right — from playlist CSS */
+.instaread-player-slot .instaread-audio-player.design-compact_player .pby-container {
+  cursor: pointer;
+  z-index: 9999;
+  position: absolute;
+  bottom: 20%;
+  right: 5.14%;
+  top: auto !important;
+}
+
+.instaread-player-slot .instaread-audio-player.design-compact_player .pby-container .pb-instaread-logo {
+  height: 12px;
+  opacity: 0.6;
+  width: auto;
+}
+
+/* circular-button: position relative (from playlist CSS override) */
+.instaread-player-slot .instaread-audio-player.design-compact_player .circular-button {
+  position: relative !important;
+  width: 50px;
+  height: 50px;
+}
+
+/* left-container margin — reduced to shift content left */
+.instaread-player-slot .instaread-audio-player.design-compact_player .left-container {
+  margin-left: 0.3rem;
+}
+
+/* play-icon-inner-container height */
+.instaread-player-slot .instaread-audio-player.design-compact_player .play-icon-inner-container {
+  height: 50px;
+  display: block;
+  margin-top: 0;
+  margin-left: 0;
+}
+
+/* audioplayer-middle-container-1: from playlist CSS */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audioplayer-middle-container-1 {
+  padding-left: 0.65rem !important;
+  padding-right: 0px !important;
+  padding-bottom: 0rem !important;
+  flex: 1 !important;
+  display: block !important;
+  align-items: unset !important;
+  flex-direction: unset !important;
+  overflow: visible !important;
+  height: auto !important;
+}
+
+/* audio_control_container: absolute, from playlist CSS */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio_control_container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 135px;
+  position: absolute;
+  bottom: 6px;
+}
+
+/* audio-contorls_c */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-contorls_c {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2em;
+  margin-left: 0 !important;
+}
+
+/* audio-display margin-top */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-display {
+  margin-top: 18px !important;
+}
+
+/* flexible-seekbar: compact player uses a thin range input, not a tall waveform bar */
+.instaread-player-slot .instaread-audio-player.design-compact_player .flexible-seekbar {
+  height: 2px !important;
+  padding: 0.0319rem 0 !important;
+  width: 10px !important;
+  flex: 1 0 auto !important;
+  background-color: #6B7280 !important;
+}
+
+/* Override the blanket desktop 50px height for compact player */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .flexible-seekbar {
+  height: 2px !important;
+  padding: 0.0319rem 0 !important;
+}
+
+/* Seekbar container: margin-top pushes seekbar down, creating spacing before controls */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-display {
+  margin-top: 19px;
+}
+
+/* Smaller scrubber thumb for compact player */
+.instaread-player-slot .instaread-audio-player.design-compact_player .flexible-seekbar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary-color, #0085e6);
+  cursor: pointer;
+}
+.instaread-player-slot .instaread-audio-player.design-compact_player .flexible-seekbar::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary-color, #0085e6);
+  cursor: pointer;
+}
+
+/* audio-control-1 */
+.instaread-player-slot .instaread-audio-player.design-compact_player .audio-control-1 {
+  height: 1rem;
+  margin-right: auto;
+  width: 95% !important;
+}
+
+/* speed-current-time */
+.instaread-player-slot .instaread-audio-player.design-compact_player .speed-current-time {
+  color: #000;
+  font-size: 8px;
+  margin-top: 0px !important;
+}
+
+/* ── Mobile ─────────────────────────────────────────────────────────── */
+
+/* Widget: 130.4px total = audio (flex-1) + ads (50px) */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile {
+  height: 130.4px !important;
+  min-height: 130.4px !important;
+  justify-content: unset !important;
+}
+
+/* Audio section fills remaining space */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile #widget-audio-container {
+  flex: 1 !important;
+  height: auto !important;
+  min-height: unset !important;
+  position: relative;
+}
+
+/* No padding-top on inner container — layout is pure flex */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile .widget-audio-inner-container {
+  padding-top: 0 !important;
+  height: 100%;
+  margin-left: 1rem;
+}
+
+/* Separator below audio section */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile .provider-secondary-background {
+  border-bottom: solid 1px rgb(24 24 24 / 7%);
+}
+
+/* Ad section: 50px */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile .widget-ads-container {
+  min-width: 320px !important;
+  height: 50px !important;
+  min-height: 50px !important;
+  flex: 0 0 50px !important;
+  width: auto !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+/* pby-container mobile position */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile .pby-container {
+  bottom: 4% !important;
+  right: 1.14% !important;
+}
+
+/* audio_control_container: left: 72px (from JSP mobile) */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile .audio_control_container {
+  left: 72px;
+}
+
+/* containerSpeed margin */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-mobile #containerSpeed {
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 8px !important;
+  margin-right: 1.8rem;
+}
+
+/* ── Desktop ─────────────────────────────────────────────────────────── */
+
+/* Widget: 78.4px, flex-row */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop {
+  height: 69.4px !important;
+  min-height: 0px !important;
+  align-items: unset !important;
+  overflow: visible !important;
+}
+
+/* Audio section: 324px wide, 50px tall with 15px top/bottom margin */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop #widget-audio-container {
+  width: 324px !important;
+  min-width: 278.4px !important;
+  height: 78px !important;
+  padding: 0px 10px !important;
+  padding-top: 0 !important;
+  border-bottom: 0;
+  position: relative;
+  overflow: visible !important;
+}
+
+/* Inner container: pull up to align play button with seekbar */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .widget-audio-inner-container {
+  margin-top: -14px !important;
+  margin-left: 0 !important;
+}
+
+/* Vertical divider after audio section */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop #widget-audio-container::after {
+  content: "";
+  background-color: rgb(0 0 0 / 0.1);
+  position: absolute;
+  width: 1px;
+  height: 33px;
+  top: 8px;
+  left: 100%;
+  display: block;
+}
+
+/* Ad section: 320px wide, full height, centered */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .widget-ads-container {
+  width: 320px !important;
+  min-width: 320px !important;
+  height: 48.4px !important;
+  min-height: 48.4px !important;
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  padding: 0px 10px;
+  position: relative;
+}
+
+/* Desktop icon padding (from JSP) */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .icon-backward_15 {
+  padding-top: 5px;
+}
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .icon-farward_15 {
+  padding-top: 5px;
+}
+
+/* audio_control_container desktop */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .audio_control_container {
+  left: 62px;
+  bottom: 19px;
+}
+
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop .audio-contorls_c {
+  margin-left: 20px;
+}
+
+/* containerSpeed margin */
+.instaread-player-slot .instaread-audio-player.design-compact_player .instaread-widget-desktop #containerSpeed {
+  margin-top: 8px !important;
+  margin-right: 10px;
+}
+
+/* ── Voice selection / misc WP admin ─────────────────────────────────── */
+
+.instaread-voice-box {
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@media screen and (max-width: 782px) {
+  .max-w-5xl {
+    max-width: 100% !important;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .grid.grid-cols-1.md\:grid-cols-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .md\:w-auto { width: 100% !important; }
+  .md\:pr-6   { padding-right: 0 !important; }
+  .md\:pl-6   { padding-left: 0 !important; }
+}
+
+@media screen and (min-width: 783px) {
+  .max-w-5xl {
+    max-width: calc(100% - 40px) !important;
+  }
+}

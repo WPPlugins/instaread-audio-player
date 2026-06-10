@@ -1,0 +1,615 @@
+import { useState, useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import Stepper from "../components/Stepper";
+import WebsiteInfo from "../components/WebsiteInfo";
+import AudioSelection from "../components/AudioSelection";
+import PlayerConfiguration from "../components/PlayerConfiguration";
+import PlayerPosition from "../components/PlayerPosition";
+import ManagePosts from "../components/ManagePosts";
+import Footer from "../components/Footer";
+import { useAudioPlayer } from "../hooks/useAudioPlayer";
+import { usePlayerUrl } from "../hooks/usePlayerUrl";
+import { useVoices } from "../hooks/useVoices";
+import { Voice } from "../api/voices";
+import { FormData } from "../types";
+import { Button } from "@/components/ui/button";
+import Toast from "@/components/Toast";
+import TermsModal from "@/components/TermsModal";
+import { WORDPRESS_EXTERNAL_API_URL } from "@/constants";
+import { extractDomain } from "@/utils/wordpress";
+
+export default function Register() {
+  const navigate = useNavigate();
+  const [currentStep] = useState<number>(2); // Always step 2 (Configure) on this page
+  const [hoveredVoice, setHoveredVoice] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<{
+    websiteName?: string;
+    websiteUrl?: string;
+    emailAddress?: string;
+    voices?: string;
+  }>({});
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isTermsModalOpen, setIsTermsModalOpen] = useState(false);
+
+  const [formData, setFormData] = useState<FormData>({
+    websiteName: "",
+    websiteUrl: "",
+    emailAddress: "",
+    voices: [],  // Flat array of selected voices
+    playerDesign: "acoustic_player",
+    appearance: "Light",
+    playerTheme: "Classic",
+    playerColour: "#9266D8",
+    playButtonHoverColorEnabled: false,
+    playButtonHoverColor: "#000000",
+    playerBackgroundColor: "#FFFFFF",
+    playerLabelColor: "#000000",
+    advertisementText: "",
+    advertisementTextColor: "#000000",
+    waveformPlayedColor: "#000000",
+    waveformUnplayedColor: "#6B7280",
+    timestampsColor: "#000000",
+    displayAds: true,
+    voiceAds: true,
+    playerLabelName: "Listen to this article",
+    disclaimerEnabled: false,
+    disclaimerText: "",
+    disclaimerTextColor: "#6B7280",
+    showAttribution: false,
+    showAudioComingSoon: true,
+    playerPosition: {
+      useDefault: true,
+    },
+    managePosts: {
+      option: "enable_all",
+    },
+    pluginStatus: "activated",
+  });
+
+  const {
+    playingVoice,
+    isLoadingVoice,
+    currentTime,
+    duration,
+    isPlaying,
+    handleLoadVoice,
+    handleTogglePlayPause,
+    handleSeek,
+    formatTime,
+  } = useAudioPlayer();
+
+
+
+  // --- PERSISTENCE: Load from localStorage on mount ---
+  useEffect(() => {
+    const saved = localStorage.getItem("instaread_register_draft");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        console.log("Restoring draft from localStorage", parsed);
+        setFormData(parsed);
+      } catch (e) {
+        console.error("Failed to parse saved draft", e);
+      }
+    }
+  }, []);
+
+  // --- PERSISTENCE: Save to localStorage on change ---
+  useEffect(() => {
+    // Check for error parameters in the main window URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const error = urlParams.get('ir_error');
+
+    if (error === 'session_expired') {
+      setToastMessage('Your Instaread account connection has expired or was removed. Please re-configure your settings or contact our team if you have any doubts.');
+      // Clean up the URL while preserving the hash and other params
+      const url = new URL(window.location.href);
+      url.searchParams.delete('ir_error');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+
+    // Only save if it's not the initial empty state
+    if (formData.websiteName || formData.emailAddress || (formData.voices && formData.voices.length > 0)) {
+      localStorage.setItem("instaread_register_draft", JSON.stringify(formData));
+    }
+  }, [formData]);
+
+  const { voices, maleVoices, femaleVoices, loading } = useVoices();
+  const playerUrl = usePlayerUrl(formData, voices);
+
+  // Set default US voices once they are loaded
+  // Set default US voices once they are loaded
+  useEffect(() => {
+    if (!loading && maleVoices.length > 0 && femaleVoices.length > 0) {
+      // Only set defaults if state is currently empty
+      if (formData.voices && formData.voices.length === 0) {
+        const defaultVoices: any[] = [];
+
+        // Helper to check if accent is American
+        const isAmerican = (accent: string | undefined) => {
+          const normalized = (accent || '').toLowerCase();
+          return ['american', 'us', 'en-us', 'united states'].includes(normalized);
+        };
+
+        const matchingMaleVoices = maleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard');
+        const matchingFemaleVoices = femaleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard');
+
+        matchingMaleVoices.forEach(v => {
+          defaultVoices.push({ id: v.id, name: v.name, gender: 'male' as const, accent: 'american' as const, providerId: v.providerId });
+        });
+
+        matchingFemaleVoices.forEach(v => {
+          defaultVoices.push({ id: v.id, name: v.name, gender: 'female' as const, accent: 'american' as const, providerId: v.providerId });
+        });
+
+        if (defaultVoices.length > 0) {
+          setFormData(prev => ({ ...prev, voices: defaultVoices }));
+        }
+      }
+    }
+  }, [loading, maleVoices, femaleVoices, formData.voices]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    // Checkbox handling needs type assertion or checking the specific property
+    const checked = (e.target as HTMLInputElement).checked;
+
+    // Create new form data object
+    let newFormData = {
+      ...formData,
+      [name]: type === "checkbox" ? checked : value,
+    };
+
+    // LOGIC: Auto-populate Disclaimer Text when enabled or websiteName changes
+    if ((name === 'disclaimerEnabled' && checked) || (name === 'websiteName' && newFormData.disclaimerEnabled)) {
+      const siteNameStr = newFormData.websiteName && newFormData.websiteName.trim() !== "" ? newFormData.websiteName : "This website";
+      const defaultText = `${siteNameStr} offers audio versions of articles using Instaread. Some words may be mispronounced.`;
+
+      // If toggled on, auto-populate if empty
+      if (name === 'disclaimerEnabled' && checked && (!newFormData.disclaimerText || newFormData.disclaimerText.trim() === "")) {
+        newFormData.disclaimerText = defaultText;
+      }
+      // If websiteName changed, update if the current text matches a "default-like" pattern
+      else if (name === 'websiteName' && newFormData.disclaimerText) {
+        // Check if it looks like a default disclaimer (contains the core phrase)
+        const isDefaultish = newFormData.disclaimerText.includes("offers audio versions of articles using Instaread. Some words may be mispronounced.");
+        if (isDefaultish) {
+          newFormData.disclaimerText = defaultText;
+        }
+      }
+    }
+
+    setFormData(newFormData);
+
+    // Clear error for this field when user types
+    if (validationErrors[name as keyof typeof validationErrors]) {
+      setValidationErrors({ ...validationErrors, [name]: undefined });
+    }
+  };
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    const newErrors = { ...validationErrors };
+
+    // Smart URL Handling: Auto-prepend https:// if missing for better UX
+    if (name === "websiteUrl" && value && value.trim() !== "") {
+      let fixedUrl = value.trim();
+      // If it looks like a domain but missing protocol, add https://
+      if (!/^https?:\/\//i.test(fixedUrl) && /^[^\s$.?#].[^\s]*$/i.test(fixedUrl)) {
+        fixedUrl = "https://" + fixedUrl;
+        // Update the input value immediately (state update)
+        setFormData(prev => ({ ...prev, websiteUrl: fixedUrl }));
+
+        // Validate the FIXED url
+        if (!/^https?:\/\/[^\s$.?#].[^\s]*$/i.test(fixedUrl)) {
+          newErrors.websiteUrl = "Please enter a valid URL (e.g. example.com)";
+        } else {
+          newErrors.websiteUrl = undefined;
+        }
+      } else {
+        // Standard validation
+        if (!/^https?:\/\/[^\s$.?#].[^\s]*$/i.test(fixedUrl)) {
+          newErrors.websiteUrl = "Please enter a valid URL starting with http:// or https://";
+        } else {
+          newErrors.websiteUrl = undefined;
+        }
+      }
+    } else if (name === "websiteUrl") {
+      if (!value || value.trim() === "") {
+        newErrors.websiteUrl = "Website URL is required";
+      }
+    }
+
+    // Validate only the field that was blurred (others)
+    if (name === "websiteName") {
+      if (!value || value.trim() === "") {
+        newErrors.websiteName = "Website name is required";
+      } else {
+        newErrors.websiteName = undefined;
+      }
+    }
+
+    if (name === "emailAddress") {
+      if (!value || value.trim() === "") {
+        newErrors.emailAddress = "Email address is required";
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        newErrors.emailAddress = "Please enter a valid email address";
+      } else {
+        newErrors.emailAddress = undefined;
+      }
+    }
+
+    // Clean up undefined keys
+    Object.keys(newErrors).forEach(key => {
+      if (newErrors[key as keyof typeof newErrors] === undefined) {
+        delete newErrors[key as keyof typeof newErrors];
+      }
+    });
+
+    setValidationErrors(newErrors);
+  };
+
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Validation function
+  const validateForm = (): { isValid: boolean; errors: typeof validationErrors } => {
+    const errors: typeof validationErrors = {};
+
+    // Website name validation
+    if (!formData.websiteName || formData.websiteName.trim() === "") {
+      errors.websiteName = "Website name is required";
+    }
+
+    // Website URL validation
+    if (!formData.websiteUrl || formData.websiteUrl.trim() === "") {
+      errors.websiteUrl = "Website URL is required";
+    } else {
+      // Allow implicit protocol for validation (we fix it on submit/blur)
+      // OR better: enforce protocol check but rely on the fact that handleBlur fixes it?
+      // User said: "if user enters without protocols we should add that https from our end... if user sends the form... we dont need to add that"
+      // This implies we SHOULD accept "google.com" as valid input and fix it on the fly.
+
+      const val = formData.websiteUrl.trim();
+      // Regex that allows optional protocol: ^(https?:\/\/)?...
+      if (!/^(https?:\/\/)?([^\s$.?#].[^\s]*)$/i.test(val)) {
+        errors.websiteUrl = "Please enter a valid URL (e.g. example.com)";
+      }
+    }
+
+    // Email validation
+    if (!formData.emailAddress || formData.emailAddress.trim() === "") {
+      errors.emailAddress = "Email address is required";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.emailAddress)) {
+      errors.emailAddress = "Please enter a valid email address";
+    }
+
+    // Voice selection validation
+    if (!formData.voices || formData.voices.length === 0) {
+      errors.voices = "Please select at least one voice";
+    }
+
+    return {
+      isValid: Object.keys(errors).length === 0,
+      errors
+    };
+  };
+
+  // --- TRANSFORM PAYLOAD FOR API ---
+  const transformFormDataToApiPayload = (data: FormData) => {
+    // Ensure URL has protocol
+    let finalUrl = data.websiteUrl || "";
+    if (finalUrl && !/^https?:\/\//i.test(finalUrl)) {
+      finalUrl = "https://" + finalUrl;
+    }
+
+    // Map Player Position for API
+    const injectionRules = [{
+      target_selector: data.playerPosition?.customElement || '.entry-content',
+      insert_position: data.playerPosition?.position === 'below' ? 'after_element' :
+        (data.playerPosition?.position === 'inside' ? 'inside_first_child' : 'before_element'),
+      exclude_slugs: []
+    }];
+
+    const voicesPayload = (data.voices || []).map(v => ({
+      id: v.id,
+      providerId: v.providerId || 1
+    }));
+
+    return {
+      publication: extractDomain(finalUrl), // extractDomain handles full URLs well
+      websiteName: data.websiteName,
+      websiteUrl: finalUrl, // Use the fixed URL
+      email: data.emailAddress,
+      color: data.playerColour,
+      voiceAds: String(data.voiceAds),
+      displayAds: data.displayAds,
+      playerBackgroundColor: data.playerBackgroundColor ?? "#FFFFFF",
+      playerType: data.playerDesign,
+      playerLabel: data.playerLabelName,
+      disclaimerEnabled: data.disclaimerEnabled, // camelCase
+      ...(data.disclaimerEnabled && {
+        disclaimerText: data.disclaimerText,
+        disclaimerTextColor: data.disclaimerTextColor ?? "#6B7280"
+      }), // Only include if enabled
+      showAttribution: !!data.showAttribution,
+      showAudioComingSoon: !!data.showAudioComingSoon,
+      appearance: data.appearance,
+      playerTheme: data.playerTheme,
+      voices: voicesPayload,
+      rolloverEffect: data.playButtonHoverColorEnabled ? data.playButtonHoverColor : 'false',
+      initialWaveformColor: data.waveformPlayedColor,
+      unplayedWaveformColor: data.waveformUnplayedColor,
+      playerLabelColor: data.playerLabelColor,
+      timestampsColor: data.timestampsColor,
+      advertisementText: data.advertisementText,
+      advertisementTextColor: data.advertisementTextColor,
+      useCustomPosition: !data.playerPosition?.useDefault,
+      injectionRules: injectionRules,
+      managePosts: data.managePosts,
+      isWordpress: true,
+    } as any; // Cast to any to avoid strict DTO lint errors if fields are slightly mismatched
+  };
+
+  const handleSaveAndContinue = async () => {
+    // Validate form
+    const { isValid, errors } = validateForm();
+
+    if (!isValid) {
+      setValidationErrors(errors);
+      // Show toast with all errors
+      const errorMessages = [];
+      if (errors.websiteName) errorMessages.push(`• ${errors.websiteName}`);
+      if (errors.websiteUrl) errorMessages.push(`• ${errors.websiteUrl}`);
+      if (errors.emailAddress) errorMessages.push(`• ${errors.emailAddress}`);
+      if (errors.voices) errorMessages.push(`• ${errors.voices}`);
+
+      setToastMessage(`Please fix the following errors:\n\n${errorMessages.join("\n")}`);
+      return;
+    }
+
+    setIsSaving(true);
+
+    try {
+      // Get WordPress REST API nonce from global INSTAREAD_DATA
+      const payload = transformFormDataToApiPayload(formData);
+      console.log('[Register] Transforming for API payload:', payload);
+
+      // --- 1. SYNC TO EXTERNAL DB ---
+      console.log('[Register] Step 1: Syncing to External DB directly...', payload);
+      const externalSyncResponse = await fetch(WORDPRESS_EXTERNAL_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!externalSyncResponse.ok) {
+        throw new Error(`External sync failed: ${externalSyncResponse.statusText}`);
+      }
+
+      // --- 2. SYNC TO LOCAL WORDPRESS (Mandatory) ---
+      const wpData = (window as any).INSTAREAD_DATA || {};
+      const isEmbedded = window.self !== window.top;
+
+      console.log('[Register] Local Sync Check:', {
+        hasData: !!(window as any).INSTAREAD_DATA,
+        nonce: !!wpData.nonce,
+        siteUrl: !!wpData.siteUrl,
+        isEmbedded
+      });
+
+      if (wpData.nonce && wpData.siteUrl) {
+        const localApiUrl = `${wpData.siteUrl}/wp-json/instaread/v1/settings`;
+        const localSyncResponse = await fetch(localApiUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-WP-Nonce": wpData.nonce,
+          },
+          body: JSON.stringify(formData),
+          credentials: "include",
+        });
+
+        console.log(`[Register] Local WP sync response: ${localSyncResponse.status}`);
+
+        if (!localSyncResponse.ok) {
+          const errorBody = await localSyncResponse.json().catch(() => ({}));
+          const errorMsg = `Local Sync Failed (${localSyncResponse.status})`;
+          console.error(`[Register] ${errorMsg}:`, localSyncResponse.statusText, errorBody);
+          throw new Error(errorMsg);
+        }
+        console.log('[Register] Local WP sync succeeded');
+      } else if (isEmbedded) {
+        // We are in an iframe (WordPress) but missing data!
+        const errorMsg = "WordPress sync data missing (missing nonce or site URL). Please refresh the page.";
+        console.error(`[Register] ${errorMsg}`, wpData);
+        throw new Error(errorMsg);
+      } else {
+        // Only log a warning in standalone dev mode
+        console.warn('[Register] Skipping local WP sync (Standalone dev mode)');
+      }
+
+      console.log('[Register] External Sync Successful');
+
+      // Save form data to sessionStorage for the Submitted page
+      sessionStorage.setItem('instaread_formData', JSON.stringify(formData));
+
+      // Show success toast
+      setToastMessage("Settings saved and synced successfully!");
+
+      // Clear localStorage draft on success
+      localStorage.removeItem("instaread_register_draft");
+
+      // Navigate after a short delay to allow user to see the toast
+      setTimeout(() => {
+        navigate('/submitted', { state: { formData } });
+      }, 1500);
+
+    } catch (error: any) {
+      console.error('Error during registration:', error);
+      setToastMessage(`Error: ${error.message || 'An unexpected error occurred'}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleVoice = (gender: "male" | "female", voice: string) => {
+    // Find the voice in the available voices to get full metadata
+    const voiceList = gender === "male" ? maleVoices : femaleVoices;
+    const voiceObj = voiceList.find(v => v.name.toLowerCase() === voice.toLowerCase());
+
+    console.log('[Register] handleToggleVoice:', { voice, gender, voiceObj, category: voiceObj?.category });
+
+    // Use exact accent from API object
+    const apiAccent = (voiceObj?.accent || 'American');
+    const category = (voiceObj?.category || 'standard').toLowerCase();
+
+    const voiceMetadata = {
+      id: voiceObj?.id || '',
+      name: voiceObj?.name || voice,
+      gender: gender,
+      accent: apiAccent as any,
+      providerId: voiceObj?.providerId || 1,
+      category: category // Store category if needed
+    };
+
+    const isSelected = (formData.voices || []).some((v: { id: string }) => v.id === voiceMetadata.id);
+
+    // Block non-standard voices from being selected (but allow deselection)
+    if (!isSelected && category !== 'standard') {
+      const msg = `You cannot select ${category} voices. Please contact Instaread support to enable them.`;
+      setToastMessage(msg);
+      return;
+    }
+
+    setFormData({
+      ...formData,
+      voices: isSelected
+        ? formData.voices.filter((v: { id: string }) => v.id !== voiceMetadata.id)
+        : [...formData.voices, voiceMetadata],
+    });
+
+    console.log(`[Register] Toggled voice: ${voice} (${gender})`, voiceMetadata);
+
+    // Clear voice selection error when user selects a voice
+    if (validationErrors.voices) {
+      setValidationErrors({ ...validationErrors, voices: undefined });
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-gray-50">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <Toast
+          message={toastMessage}
+          type={toastMessage.includes("successfully") ? "success" : "error"}
+          onClose={() => setToastMessage(null)}
+        />
+      )}
+
+      <div className="max-w-6xl mx-auto p-6 md:p-8">
+        {/* Stepper */}
+        <div className="mb-6">
+          <Stepper currentStep={currentStep} />
+        </div>
+
+        {/* Form Sections */}
+        <div className="space-y-8">
+          <WebsiteInfo
+            formData={formData}
+            onChange={handleChange}
+            errors={{
+              websiteName: validationErrors.websiteName,
+              websiteUrl: validationErrors.websiteUrl,
+              emailAddress: validationErrors.emailAddress,
+            }}
+            onBlur={handleBlur}
+          />
+
+          <AudioSelection
+            formData={formData}
+            playingVoice={playingVoice}
+            isLoadingVoice={isLoadingVoice}
+            isPlaying={isPlaying}
+            hoveredVoice={hoveredVoice}
+            currentTime={currentTime}
+            duration={duration}
+            onLoadVoice={handleLoadVoice}
+            onTogglePlayPause={handleTogglePlayPause}
+            onRemoveVoice={handleToggleVoice}
+            onHoverVoice={setHoveredVoice}
+            onSeek={handleSeek}
+            formatTime={formatTime}
+            maleVoices={maleVoices}
+            femaleVoices={femaleVoices}
+            loading={loading}
+            error={validationErrors.voices}
+          />
+
+          <PlayerConfiguration
+            formData={formData}
+            playerUrl={playerUrl}
+            onPlayerDesignChange={(value) => {
+              setFormData({ ...formData, playerDesign: value as FormData["playerDesign"] });
+            }}
+            onInputChange={handleChange}
+          />
+
+          <PlayerPosition
+            formData={formData}
+            onChange={(data) => {
+              setFormData({ ...formData, playerPosition: data });
+            }}
+          />
+
+          <ManagePosts
+            formData={formData}
+            onChange={(data) => {
+              setFormData({ ...formData, managePosts: data });
+            }}
+          />
+
+          <TermsModal isOpen={isTermsModalOpen} onClose={() => setIsTermsModalOpen(false)} />
+
+          <div className="space-y-4 pt-2">
+            <div>
+              <p className="text-sm text-gray-600">
+                By submitting this form, you agree to our{" "}
+                <button
+                  type="button"
+                  onClick={() => setIsTermsModalOpen(true)}
+                  className="text-primary hover:underline font-medium bg-transparent border-none p-0 cursor-pointer"
+                >
+                  Terms
+                </button>
+                .
+              </p>
+            </div>
+
+            {/* Submit Button */}
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                Need any help? <Link to="/contact" className="text-primary hover:underline font-medium bg-transparent border-none p-0 cursor-pointer">Contact Us</Link>
+              </div>
+              <Button
+              type="button"
+              onClick={handleSaveAndContinue}
+              size="lg"
+              disabled={isSaving}
+              className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSaving ? 'Saving...' : 'Connect to Instaread'}
+            </Button>
+          </div>
+
+            <p className="text-sm text-gray-600 leading-relaxed">
+              Instaread is an external service. By connecting, you authorize this plugin to send article and site information to Instaread so Instaread can generate audio, host audio files, serve the player, provide analytics, and support ad monetization.
+            </p>
+        </div>
+        </div>
+      </div>
+
+      {/* Footer */}
+      <Footer showTerms={false} />
+    </div>
+  );
+}
