@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -259,6 +259,9 @@ This regenerates react-app/dist/ with the same compiler settings used to ship th
 
 == Changelog ==
 
+= 1.0.4 =
+* Internal release tooling improvements. No user-facing changes.
+
 = 1.0.3 =
 * Front-end script loading: the partner JavaScript is now enqueued once in the document head (when the site administrator enables "Show Audio coming soon") instead of being emitted inline alongside each post-content slot. The post-only <instaread-player> element continues to be injected only on single posts via the_content; non-post pages receive the script but no player markup.
 * Player slot is now lighter: the per-post coordination script and placeholder loader are removed because the partner JavaScript renders its own loader and audio iframe inside the <instaread-player> element. The reserved per-design slot height (added in 1.0.2) continues to prevent cumulative layout shift while the partner script downloads.
@@ -295,6 +298,9 @@ This regenerates react-app/dist/ with the same compiler settings used to ship th
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.4 =
+No user-facing changes. Safe to skip.
 
 = 1.0.3 =
 Front-end script now loads from the document head and the player slot is simplified; layout-shift protection from 1.0.2 is preserved. No new external endpoints.
