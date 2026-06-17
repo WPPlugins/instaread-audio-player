@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -229,46 +229,19 @@ When enabled by the site administrator, the plugin may send article URLs, articl
 Use of the Instaread service is subject to Instaread's Terms of Use (https://instaread.co/terms).
 
 = Instaread API (https://api.instaread.co) =
-Purpose: Plugin registration, hourly settings sync, activation/deactivation/deletion lifecycle signals, and voice metadata lookups (name, gender, accent) for voices selected by the site administrator.
-Data sent: Site publication identifier, website URL, and (for voice lookups) the voice identifier the administrator selected. No reader, author, or post content is sent to this endpoint.
-Terms of Service: https://instaread.co/terms
-Privacy Policy: https://instaread.co/privacy
+Purpose: Plugin registration, configuration sync, and lifecycle signals.
 
 = Instaread Player API (https://player-api.instaread.co) =
-Purpose: Submits article content for text-to-speech conversion each time a published post is saved.
-Data sent: Article title, author, publication date, body content (plain text), article URL, featured image URL, and your site's publication identifier.
-Terms of Service: https://instaread.co/terms
-Privacy Policy: https://instaread.co/privacy
+Purpose: Submits article content for text-to-speech conversion on publish/update.
 
 = Amazon S3 — Instaread Player Service (https://s3.us-east-1.amazonaws.com/instaread-scripts/) =
-Purpose: Delivers the Instaread audio player JavaScript as part of the Instaread service. This
-is not an offloaded static asset — it is a per-publisher service bundle generated and maintained
-server-side by Instaread. It cannot be included inside the plugin ZIP because:
+Purpose: Delivers the per-publisher Instaread audio player JavaScript bundle.
 
-1. Every publisher receives a unique bundle compiled for their specific Instaread account.
-2. The bundle contains publication-specific configuration, monetization logic, voice model
-   bindings, and audio delivery settings that are updated server-side without requiring a
-   plugin update.
-3. There is no single file to bundle — the URL path (instaread.{publication}.js) is unique
-   per publisher and resolved at runtime using the configured publication identifier.
-
-This is the same model used by services such as Disqus, Wistia, and Mailchimp, which deliver
-account-specific JavaScript bundles from their own servers. Instaread operates as a managed
-text-to-speech and audio monetisation service; the JavaScript delivery is an integral part of
-that service, not a convenience offload.
-
-No personal user data is transmitted to this endpoint.
+Terms of Service: https://instaread.co/terms
+Privacy Policy: https://instaread.co/privacy
 Amazon Web Services Privacy Policy: https://aws.amazon.com/privacy/
 
-= Data Sent Summary =
-* Plugin activation: site URL and publication ID → api.instaread.co
-* Post publish/update: article title, author, content, URL, image → player-api.instaread.co
-* Hourly sync: publication ID → api.instaread.co
-* Voice metadata lookup (on admin save of selected voices): voice identifier → api.instaread.co
-* Plugin deactivation/deletion: publication ID → api.instaread.co
-
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
-See https://instaread.co/privacy for full details.
 
 == Source Code ==
 
@@ -285,6 +258,11 @@ To rebuild the bundle from source:
 This regenerates react-app/dist/ with the same compiler settings used to ship the distribution (Vite + esbuild minification, console/debugger stripped).
 
 == Changelog ==
+
+= 1.0.3 =
+* Front-end script loading: the partner JavaScript is now enqueued once in the document head (when the site administrator enables "Show Audio coming soon") instead of being emitted inline alongside each post-content slot. The post-only <instaread-player> element continues to be injected only on single posts via the_content; non-post pages receive the script but no player markup.
+* Player slot is now lighter: the per-post coordination script and placeholder loader are removed because the partner JavaScript renders its own loader and audio iframe inside the <instaread-player> element. The reserved per-design slot height (added in 1.0.2) continues to prevent cumulative layout shift while the partner script downloads.
+* External Services readme section trimmed: the endpoint URLs and short purpose lines are kept for transparency, while per-endpoint payload examples and the data-sent bullet list were removed.
 
 = 1.0.2 =
 * Clarified that the plugin is not Trialware/Serviceware: there is no license key check, no paid unlock, and no local plugin feature is disabled behind a payment, trial, quota, or license. The plugin connects to Instaread's external service, which performs the core functionality (article-to-audio processing, audio hosting, player delivery, ad serving, revenue-share reporting) outside of WordPress.
@@ -317,6 +295,9 @@ This regenerates react-app/dist/ with the same compiler settings used to ship th
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.3 =
+Front-end script now loads from the document head and the player slot is simplified; layout-shift protection from 1.0.2 is preserved. No new external endpoints.
 
 = 1.0.2 =
 Clarifies the plugin is not Trialware/Serviceware (no license/paywall on local features), makes front-end injection admin-controlled, and adds external-service disclosure. No new external endpoints.

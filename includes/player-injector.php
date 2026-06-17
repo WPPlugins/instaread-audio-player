@@ -43,6 +43,12 @@ class InstareadPlayerInjector {
         // Register CSS for player slot
         add_action('wp_enqueue_scripts', [$this, 'enqueue_player_styles']);
 
+        // Load the partner JS site-wide (head) so floating-player can initialize on every
+        // page, not just posts. The <instaread-player> slot is still injected post-only via
+        // the_content below — non-post pages just get the script and any floating-player
+        // bootstrap it triggers.
+        add_action('wp_head', [$this, 'print_partner_script_tag'], 5);
+
         // ALWAYS use the_content filter - it's more reliable than output buffering
         // The inject_player method handles both default and custom positioning
         add_filter('the_content', [$this, 'inject_player'], 15, 1);
@@ -338,7 +344,52 @@ class InstareadPlayerInjector {
         wp_enqueue_style('instaread-player');
         wp_add_inline_style('instaread-player', $css);
     }
-    
+
+    /**
+     * Print the partner JS script tag in <head> on every front-end page.
+     *
+     * Site-wide load (vs. per-post inline injection) lets the script's floating-player
+     * bootstrap initialize on non-post pages too. The post-only <instaread-player> slot
+     * is still injected by inject_player() via the_content; this script just defines
+     * the custom element and starts the floating-player orchestration.
+     *
+     * Same opt-in gate as inject_player(): admin must enable "Show Audio coming soon"
+     * AND the plugin must be configured. Never runs in wp-admin.
+     */
+    public function print_partner_script_tag() {
+        if (is_admin()) {
+            return;
+        }
+        if (empty($this->settings['configured'])) {
+            return;
+        }
+        if (empty($this->settings['show_audio_coming_soon'])) {
+            return;
+        }
+
+        $publication_raw = $this->settings['publication'];
+        $publication = instaread_normalize_publication($publication_raw);
+        if (empty($publication)) {
+            return;
+        }
+
+        // Cache-buster aligned with render_single (changes every minute).
+        $version = floor(time() / 60) * 60000;
+        $script_url = !empty($this->settings['custom_js_url'])
+            ? $this->settings['custom_js_url'] . '?version=' . $version
+            : sprintf(
+                'https://s3.us-east-1.amazonaws.com/instaread-scripts/instaread.%s.js?version=%d',
+                $publication,
+                $version
+            );
+
+        printf(
+            '<script type="module" async src="%s"></script>' . "\n",
+            esc_url($script_url)
+        );
+    }
+
+
     /**
      * Main injection function - called by WordPress 'the_content' filter
      * 
@@ -458,63 +509,29 @@ class InstareadPlayerInjector {
             $selected_voice = '';
         }
 
-        // Version cache-buster (changes every minute)
-        $version = floor(time() / 60) * 60000;
-
-        // Use post ID to create unique element IDs to prevent collisions on multi-post pages
-        $loader_id = 'instaread-loader-' . $post->ID;
+        // Use post ID to create a unique element ID to prevent collisions on multi-post pages.
         $player_id = 'instaread-player-' . $post->ID;
 
         $this->log("Rendering single player: publication=$publication (Raw: $publicationRaw), type=$player_type, color=$color");
 
-        // Determine script URL (Custom S3 or Default)
-        // Using direct S3 URL since instaread.co domain is not mapped yet
-        $script_url = !empty($this->settings['custom_js_url'])
-            ? $this->settings['custom_js_url'] . '?version=' . $version
-            : sprintf('https://s3.us-east-1.amazonaws.com/instaread-scripts/instaread.%s.js?version=%d', $publication, $version);
-
-        // HTML only — no <script> tag.
-        // data-design drives the per-design reserved height (see enqueue_player_styles) so
-        // the slot occupies the player's final height up front and the swap-in causes no shift.
+        // The partner JS is loaded site-wide via print_partner_script_tag() (wp_head),
+        // so the slot here is just the wrapper + the <instaread-player> custom element.
+        // No PHP loader / no inline coordination script: the partner JS's connectedCallback
+        // renders its own loader + iframe inside the custom element. The slot's reserved
+        // height (see enqueue_player_styles, keyed off data-design) prevents layout shift
+        // while the script is downloading.
         $html = sprintf(
-            '<div class="instaread-player-slot" data-design="%s" style="%s">
-                <div class="instaread-loader" id="%s">
-                    <div class="instaread-bars">
-                        <div class="instaread-bar"></div>
-                        <div class="instaread-bar"></div>
-                        <div class="instaread-bar"></div>
-                        <div class="instaread-bar"></div>
-                        <div class="instaread-bar"></div>
-                    </div>
-                </div>
-                <instaread-player publication="%s" p_type="%s" color="%s" data-show-attribution="%s" style="display:none;" id="%s"></instaread-player>
-            </div>',
+            '<div class="instaread-player-slot" data-design="%s" style="%s">'
+                . '<instaread-player publication="%s" p_type="%s" color="%s" data-show-attribution="%s" id="%s"></instaread-player>'
+            . '</div>',
             esc_attr($player_type),
             esc_attr($slot_css),
-            esc_attr($loader_id),
             esc_attr($publication),
             esc_attr($player_type),
             esc_attr($color),
             esc_attr($show_attribution),
             esc_attr($player_id)
         );
-
-        // Per-post loader script. Emitted inline next to the slot (not via
-        // wp_add_inline_script) so it is guaranteed to print regardless of how/when
-        // the_content runs — wp_add_inline_script against the footer handle silently
-        // dropped the script in some render paths, leaving the loader spinning forever.
-        $inline_js = sprintf(
-            '(function(){function init(){var loader=document.getElementById(%1$s);var player=document.getElementById(%2$s);var script=document.createElement("script");script.type="module";script.src=%3$s;script.onload=function(){if(loader)loader.style.display="none";if(player)player.style.display="block";};script.onerror=function(){if(loader){loader.innerHTML="<div style=\\"color:#666;font-size:13px;font-family:sans-serif;padding:20px;text-align:center;line-height:1.5;\\">Audio generation in progress...<br>It might take a moment, please be patient!</div>";loader.style.background="#f9f9f9";}};document.head.appendChild(script);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",init);}else{init();}})();',
-            wp_json_encode($loader_id),
-            wp_json_encode($player_id),
-            wp_json_encode(esc_url_raw($script_url))
-        );
-
-        if (function_exists('wp_get_inline_script_tag')) {
-            $html .= wp_get_inline_script_tag($inline_js);
-        } else {
-            $html .= '<script>' . $inline_js . '</script>';
-        }
 
         // Add disclaimer if enabled
         if ($this->settings['disclaimer_enabled'] && !empty($this->settings['disclaimer_text'])) {
