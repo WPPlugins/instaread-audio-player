@@ -164,6 +164,7 @@ class Instaread_Settings_Mapper {
             'disclaimer_text_color' => sanitize_hex_color($form_data['disclaimerTextColor'] ?? '#6B7280'),
             'show_attribution' => (bool) ($form_data['showAttribution'] ?? false),
             'show_audio_coming_soon' => (bool) ($form_data['showAudioComingSoon'] ?? true),
+            'show_floating_player' => (bool) ($form_data['showFloatingPlayer'] ?? true),
             'injection_context' => 'singular',
             'use_custom_position' => $use_custom_position,
             'injection_rules' => [
@@ -211,6 +212,7 @@ class Instaread_Settings_Mapper {
             'disclaimerText' => '',
             'showAttribution' => false,
             'showAudioComingSoon' => true,
+            'showFloatingPlayer' => true,
             'playerPosition' => [
                 'useDefault' => true,
                 'customElement' => '.entry-content',
@@ -281,6 +283,7 @@ class Instaread_Settings_Mapper {
             'disclaimerTextColor' => $settings['disclaimer_text_color'] ?? '#6B7280',
             'showAttribution' => isset($settings['show_attribution']) ? (bool) $settings['show_attribution'] : $defaults['showAttribution'],
             'showAudioComingSoon' => isset($settings['show_audio_coming_soon']) ? (bool) $settings['show_audio_coming_soon'] : $defaults['showAudioComingSoon'],
+            'showFloatingPlayer' => isset($settings['show_floating_player']) ? (bool) $settings['show_floating_player'] : $defaults['showFloatingPlayer'],
             'playerPosition' => [
                 'useDefault'    => !$use_custom,
                 'customElement' => $target_selector,

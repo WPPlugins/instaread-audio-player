@@ -63,6 +63,10 @@ export default function Request() {
             playButtonHoverColor: (typeof raw.playButtonHoverColor === 'string' && raw.playButtonHoverColor.startsWith('#'))
               ? raw.playButtonHoverColor
               : '#000000',
+            // Migration: settings saved by 1.0.5 and earlier don't have
+            // showFloatingPlayer. Default to true (the documented default) so
+            // the toggle reads ON for partners who upgraded.
+            showFloatingPlayer: raw.showFloatingPlayer ?? true,
           };
           setFormData(migratedFormData);
           localStorage.setItem('instaread_formData', JSON.stringify(migratedFormData));
@@ -78,6 +82,11 @@ export default function Request() {
     if (storedFormData) {
       try {
         const parsedData = JSON.parse(storedFormData);
+        // Migration: 1.0.5-and-earlier drafts have no showFloatingPlayer.
+        // Default to true so the toggle reads ON for upgraded partners.
+        if (parsedData.showFloatingPlayer === undefined) {
+          parsedData.showFloatingPlayer = true;
+        }
         console.log('[Request] Using localStorage formData:', parsedData);
         setFormData(parsedData);
         return;

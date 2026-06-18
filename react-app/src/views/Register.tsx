@@ -87,6 +87,12 @@ export default function Register() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
+        // Migration: drafts saved by 1.0.5 and earlier don't have showFloatingPlayer.
+        // Treat missing key as the documented default (true) so existing installs
+        // get the correct "On by default" toggle state after upgrading to 1.0.6+.
+        if (parsed.showFloatingPlayer === undefined) {
+          parsed.showFloatingPlayer = true;
+        }
         console.log("Restoring draft from localStorage", parsed);
         setFormData(parsed);
       } catch (e) {
