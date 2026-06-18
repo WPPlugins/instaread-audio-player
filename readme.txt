@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -12,7 +12,7 @@ Convert articles, blog posts, and pages into natural-sounding audio. Improves ac
 
 == Description ==
 
-Instaread Audio Player converts your WordPress articles, blog posts, and pages into natural-sounding audio and embeds an audio player on your content. The plugin is provided at no cost to publishers; Instaread operates on an ad-supported model, where revenue is generated through optional audio advertising and shared with the publisher.
+Trusted by 200+ brands and creators, Instaread Audio Player converts your WordPress articles, blog posts, and pages into natural-sounding audio and embeds an audio player on your content. The plugin is provided at no cost to publishers; Instaread operates on an ad-supported model, where revenue is generated through optional audio advertising and shared with the publisher.
 
 The plugin is intended for publishers who want to add an audio version of their text content to improve accessibility and offer an alternative way to consume articles.
 
@@ -131,31 +131,6 @@ Approval typically happens within a few hours of submission. After approval, add
 * **Ads** — view and copy your ads.txt configuration
 * **Analytics** — view listener metrics (plays, duration, geography)
 
-== Testing the Plugin ==
-
-= For WordPress.org Reviewers =
-
-The plugin has two distinct phases: **before approval** (configuration only) and **after approval** (player active on posts).
-
-**To test the admin interface:**
-
-1. Install and activate the plugin
-2. Click **Instaread** in the admin sidebar
-3. You will see the setup wizard — fill in any website name, URL, and email to explore the interface
-4. Use the voice library to preview voices (click the play button next to any voice)
-5. Change the player design, colors, and label — the live preview updates instantly without saving
-6. The admin UI is a locally-rendered React application — no iframes, no external page loads in the admin
-
-**To test with a live account:**
-
-1. Complete the registration form with real site details and submit
-2. Add the provided ads.txt lines to your domain
-3. After submitting, visit any post on the front end — a player placeholder ("Audio coming soon") appears immediately on all posts, confirming the plugin is injecting correctly
-4. Once Instaread approves your site, audio is generated for your articles and the placeholder is replaced with a fully playable audio player
-5. Click play to hear the article read aloud
-
-**Note for reviewers:** The player widget is injected on posts immediately after activation — you will see it on the front end right away showing "Audio coming soon". Audio generation requires a one-time Instaread approval (to prevent abuse of TTS resources). The admin UI, player preview, voice previews, and all settings pages are fully functional without approval.
-
 == Frequently Asked Questions ==
 
 = Why does the player show "Audio coming soon" on my posts? =
@@ -218,46 +193,36 @@ Yes. Instaread can generate a podcast RSS feed from your audio content, allowing
 
 Yes. You get access to a detailed analytics dashboard with listener counts, play duration, geographic data, and more.
 
+== Screenshots ==
+
+1. Trusted by 200+ brands and creators — 100M+ plays and 5M+ audio articles delivered.
+2. Free to use, with a new audio-ad revenue stream and longer time-on-page from engaged listeners.
+3. Customize the player's color, shape, and layout to match your brand in seconds.
+4. Track plays, completion rate, revenue, and engagement from one dashboard.
+5. After activating the plugin, find Instaread in your WordPress admin sidebar.
+6. Step 1 — enter your website name, homepage URL, and contact email.
+7. Pick from the voice library and preview any voice before selecting.
+8. Tune the player design, color, label, and waveform style to match your site.
+9. Choose where the player appears and which posts include audio, then click Connect to Instaread.
+
 == External Services ==
 
 Instaread Audio Player connects to external services operated by Instaread (https://instaread.co).
 By installing this plugin, you agree to the Instaread Terms of Service and Privacy Policy.
 
-= External Service Disclosure =
 This plugin connects to Instaread's external audio service. Instaread's hosted service performs article-to-audio processing, audio hosting, player delivery, ad serving, analytics, and revenue-share reporting. These functions are not performed locally by the WordPress plugin.
+
 When enabled by the site administrator, the plugin may send article URLs, article text, site domain, and basic playback/ad event data to Instaread for the purpose of generating audio, serving the audio player, measuring usage, and supporting ad monetization.
-Use of the Instaread service is subject to Instaread's Terms of Use (https://instaread.co/terms).
 
-= Instaread API (https://api.instaread.co) =
-Purpose: Plugin registration, configuration sync, and lifecycle signals.
-
-= Instaread Player API (https://player-api.instaread.co) =
-Purpose: Submits article content for text-to-speech conversion on publish/update.
-
-= Amazon S3 — Instaread Player Service (https://s3.us-east-1.amazonaws.com/instaread-scripts/) =
-Purpose: Delivers the per-publisher Instaread audio player JavaScript bundle.
-
-Terms of Service: https://instaread.co/terms
-Privacy Policy: https://instaread.co/privacy
-Amazon Web Services Privacy Policy: https://aws.amazon.com/privacy/
+Use of the Instaread service is subject to Instaread's Terms of Use (https://instaread.co/terms) and Privacy Policy (https://instaread.co/privacy).
 
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
-== Source Code ==
-
-The admin dashboard is a React (TypeScript) application compiled with Vite. To comply with the WordPress.org plugin directory's human-readable code requirement, the full unminified source is included in this distribution alongside the compiled bundle:
-
-* Compiled bundle (loaded by the plugin): react-app/dist/js/index.js
-* Unminified source: react-app/src/
-* Build configuration: react-app/vite.config.ts, react-app/package.json, react-app/tsconfig.json
-
-To rebuild the bundle from source:
-
-`cd react-app && npm install && npm run build`
-
-This regenerates react-app/dist/ with the same compiler settings used to ship the distribution (Vite + esbuild minification, console/debugger stripped).
-
 == Changelog ==
+
+= 1.0.5 =
+* readme.txt: refreshed the Description opening line; condensed several sections; added a Screenshots section showing the admin setup, voice selection, player configuration, and analytics dashboards. No code changes.
+* Added public-page assets (banner and screenshots) so the plugin listing is no longer placeholder art.
 
 = 1.0.4 =
 * Internal release tooling improvements. No user-facing changes.
@@ -298,6 +263,9 @@ This regenerates react-app/dist/ with the same compiler settings used to ship th
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.5 =
+readme.txt refresh + public-page banner and screenshots. No code changes.
 
 = 1.0.4 =
 No user-facing changes. Safe to skip.
