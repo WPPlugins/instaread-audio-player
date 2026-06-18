@@ -41,6 +41,7 @@ export interface FormData {
   disclaimerTextColor: string;
   showAttribution: boolean;
   showAudioComingSoon: boolean;
+  showFloatingPlayer: boolean;
   playerPosition?: {
     useDefault: boolean;
     customElement?: string;

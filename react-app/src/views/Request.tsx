@@ -137,6 +137,7 @@ export default function Request() {
           }), // Only include if enabled
           showAttribution: !!data.showAttribution,
           showAudioComingSoon: !!data.showAudioComingSoon,
+          showFloatingPlayer: !!data.showFloatingPlayer,
           appearance: data.appearance,
           playerTheme: data.playerTheme, // camelCase
           rolloverEffect: data.playButtonHoverColorEnabled ? data.playButtonHoverColor : 'false',

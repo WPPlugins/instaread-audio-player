@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.6 =
+* Added "Show floating player" toggle in Player Configuration. On by default; turn it off to disable the floating mini-player that follows readers as they scroll. The setting syncs to Instaread's external service on save.
+
 = 1.0.5 =
 * readme.txt: refreshed the Description opening line; condensed several sections; added a Screenshots section showing the admin setup, voice selection, player configuration, and analytics dashboards. No code changes.
 * Added public-page assets (banner and screenshots) so the plugin listing is no longer placeholder art.
@@ -263,6 +266,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.6 =
+Adds a Show floating player toggle in Player Configuration (on by default). No breaking changes.
 
 = 1.0.5 =
 readme.txt refresh + public-page banner and screenshots. No code changes.

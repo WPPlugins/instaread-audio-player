@@ -57,6 +57,7 @@ export default function Register() {
     disclaimerTextColor: "#6B7280",
     showAttribution: false,
     showAudioComingSoon: true,
+    showFloatingPlayer: true,
     playerPosition: {
       useDefault: true,
     },
@@ -332,6 +333,7 @@ export default function Register() {
       }), // Only include if enabled
       showAttribution: !!data.showAttribution,
       showAudioComingSoon: !!data.showAudioComingSoon,
+      showFloatingPlayer: !!data.showFloatingPlayer,
       appearance: data.appearance,
       playerTheme: data.playerTheme,
       voices: voicesPayload,

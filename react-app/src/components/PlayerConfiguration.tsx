@@ -587,6 +587,34 @@ export default function PlayerConfiguration({
           </div>
         </div>
 
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+          <div className="col-span-4">
+            <label className="text-sm font-medium text-gray-900">
+              Show floating player
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              On by default. Displays a floating audio player while readers scroll through the article.
+            </p>
+          </div>
+          <div className="col-span-8 space-y-3">
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showFloatingPlayer"
+                checked={!!formData.showFloatingPlayer}
+                onCheckedChange={(checked) => {
+                  onInputChange({
+                    target: { name: "showFloatingPlayer", type: "checkbox", checked },
+                  } as any);
+                }}
+                disabled={readOnly}
+              />
+              <label htmlFor="showFloatingPlayer" className="text-sm text-gray-700 cursor-pointer">
+                Show a floating mini-player that stays visible as readers scroll.
+              </label>
+            </div>
+          </div>
+        </div>
+
         {/* Preview */}
         <div className="px-6 py-6 bg-gray-50">
           <h3 className="text-xs font-semibold text-gray-900 mb-4">Preview</h3>
