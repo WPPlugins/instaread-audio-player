@@ -15,6 +15,7 @@ import { useVoices } from "@/hooks/useVoices";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { getAssetPath } from "@/utils/wordpress";
+import { suggestWaveformTint } from "@/utils/color";
 import instareadLogo from "@/assets/instaread-logo.svg";
 import Toast from "@/components/Toast";
 import Footer from "@/components/Footer";
@@ -184,6 +185,28 @@ export default function SettingsManager({ formData: initialFormData, onSave, ini
       ...formData,
       [name]: type === "checkbox" ? checked : value,
     };
+
+    // Auto-derive waveform colors from the primary brand color.
+    // Both waveform fields track playerColour as a lighter shade UNTIL the
+    // user manually edits one of them — at which point waveformAutoDerived
+    // flips false and the link breaks, preserving the user's choice across
+    // future primary changes and reloads.
+    if (name === "playerColour" && typeof value === "string") {
+      // Default to true for legacy settings missing the flag (back-compat).
+      const stillAuto = formData.waveformAutoDerived !== false;
+      if (stillAuto) {
+        const tint = suggestWaveformTint(value);
+        if (tint) {
+          newFormData.waveformPlayedColor = tint;
+          newFormData.waveformUnplayedColor = tint;
+          newFormData.waveformAutoDerived = true;
+        }
+      }
+    }
+    // User manually edited a waveform field — break the link.
+    if (name === "waveformPlayedColor" || name === "waveformUnplayedColor") {
+      newFormData.waveformAutoDerived = false;
+    }
 
     // LOGIC: Auto-populate Disclaimer Text when enabled or websiteName changes
     if ((name === 'disclaimerEnabled' && checked) || (name === 'websiteName' && newFormData.disclaimerEnabled)) {

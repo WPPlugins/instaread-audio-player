@@ -67,6 +67,11 @@ export default function Request() {
             // showFloatingPlayer. Default to true (the documented default) so
             // the toggle reads ON for partners who upgraded.
             showFloatingPlayer: raw.showFloatingPlayer ?? true,
+            // Migration: legacy settings have no waveformAutoDerived flag.
+            // Default to FALSE for them — they may have hand-picked waveform
+            // colors we shouldn't clobber. New partners (Register) get true
+            // via the initial-state seed.
+            waveformAutoDerived: raw.waveformAutoDerived ?? false,
           };
           setFormData(migratedFormData);
           localStorage.setItem('instaread_formData', JSON.stringify(migratedFormData));
@@ -86,6 +91,11 @@ export default function Request() {
         // Default to true so the toggle reads ON for upgraded partners.
         if (parsedData.showFloatingPlayer === undefined) {
           parsedData.showFloatingPlayer = true;
+        }
+        // Legacy drafts have no waveformAutoDerived; default to false so
+        // primary-color changes don't clobber a hand-picked waveform.
+        if (parsedData.waveformAutoDerived === undefined) {
+          parsedData.waveformAutoDerived = false;
         }
         console.log('[Request] Using localStorage formData:', parsedData);
         setFormData(parsedData);

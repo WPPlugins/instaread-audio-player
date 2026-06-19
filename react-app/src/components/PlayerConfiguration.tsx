@@ -317,7 +317,7 @@ export default function PlayerConfiguration({
                   Initial waveform color
                 </label>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Color of the waveform when the user sees it for the first time (before playback). Default: black.
+                  Color of the waveform when the user sees it for the first time (before playback). Auto-derived from your Player Color as a lighter shade — change it here if you want a different color.
                 </p>
               </div>
               <div className="col-span-8">
@@ -350,7 +350,7 @@ export default function PlayerConfiguration({
                   Unplayed waveform color
                 </label>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Color for the portion that has not been played yet. Once playback starts, the played part uses the player color and the rest stays this color. Default: grey.
+                  Color for the portion that has not been played yet. Once playback starts, the played part uses the player color and the rest stays this color. Auto-derived from your Player Color — change it here to override.
                 </p>
               </div>
               <div className="col-span-8">

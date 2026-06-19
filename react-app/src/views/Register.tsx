@@ -17,6 +17,7 @@ import Toast from "@/components/Toast";
 import TermsModal from "@/components/TermsModal";
 import { WORDPRESS_EXTERNAL_API_URL } from "@/constants";
 import { extractDomain } from "@/utils/wordpress";
+import { suggestWaveformTint } from "@/utils/color";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -46,8 +47,12 @@ export default function Register() {
     playerLabelColor: "#000000",
     advertisementText: "",
     advertisementTextColor: "#000000",
-    waveformPlayedColor: "#000000",
-    waveformUnplayedColor: "#6B7280",
+    // Seed the waveform colors from the default primary so first-render of
+    // the form shows them already tinted (matching Register's "auto-derive"
+    // default). suggestWaveformTint("#9266D8") → a soft lavender.
+    waveformPlayedColor: suggestWaveformTint("#9266D8") ?? "#C8B2EB",
+    waveformUnplayedColor: suggestWaveformTint("#9266D8") ?? "#C8B2EB",
+    waveformAutoDerived: true,
     timestampsColor: "#000000",
     displayAds: true,
     voiceAds: true,
@@ -92,6 +97,14 @@ export default function Register() {
         // get the correct "On by default" toggle state after upgrading to 1.0.6+.
         if (parsed.showFloatingPlayer === undefined) {
           parsed.showFloatingPlayer = true;
+        }
+        // Migration: drafts saved before the waveform-auto-derive feature
+        // don't carry the flag. In Register (CREATE flow) we WANT auto-derive
+        // ON by default so picking a primary color tints the waveform —
+        // otherwise the seeded initial value gets overwritten by a flag-less
+        // draft and primary-color changes silently do nothing.
+        if (parsed.waveformAutoDerived === undefined) {
+          parsed.waveformAutoDerived = true;
         }
         console.log("Restoring draft from localStorage", parsed);
         setFormData(parsed);
@@ -166,6 +179,28 @@ export default function Register() {
       ...formData,
       [name]: type === "checkbox" ? checked : value,
     };
+
+    // Auto-derive waveform colors from the primary brand color.
+    // Both waveform fields track playerColour as a lighter shade UNTIL the
+    // user manually edits one of them — at which point waveformAutoDerived
+    // flips false and the link breaks, preserving the user's choice across
+    // future primary changes and reloads.
+    if (name === "playerColour" && typeof value === "string") {
+      // Default to true for legacy settings missing the flag (back-compat).
+      const stillAuto = formData.waveformAutoDerived !== false;
+      if (stillAuto) {
+        const tint = suggestWaveformTint(value);
+        if (tint) {
+          newFormData.waveformPlayedColor = tint;
+          newFormData.waveformUnplayedColor = tint;
+          newFormData.waveformAutoDerived = true;
+        }
+      }
+    }
+    // User manually edited a waveform field — break the link.
+    if (name === "waveformPlayedColor" || name === "waveformUnplayedColor") {
+      newFormData.waveformAutoDerived = false;
+    }
 
     // LOGIC: Auto-populate Disclaimer Text when enabled or websiteName changes
     if ((name === 'disclaimerEnabled' && checked) || (name === 'websiteName' && newFormData.disclaimerEnabled)) {

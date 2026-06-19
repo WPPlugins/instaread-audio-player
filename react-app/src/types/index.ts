@@ -32,6 +32,10 @@ export interface FormData {
   advertisementTextColor: string;
   waveformPlayedColor: string;
   waveformUnplayedColor: string;
+  // True when the waveform colors were auto-derived from playerColour.
+  // Lets future primary-color changes re-tint them. Flips to false the
+  // moment the user manually edits either waveform field.
+  waveformAutoDerived?: boolean;
   timestampsColor: string;
   displayAds: boolean;
   voiceAds: boolean;

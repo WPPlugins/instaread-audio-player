@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.8 =
+* Initial and Unplayed waveform colors now auto-derive from the Player Color as a lighter shade, so the waveform stays on-brand without extra setup. You can still pick either waveform color manually to override; once you do, future Player Color changes will not overwrite it.
+
 = 1.0.7 =
 * Fix: the "Show floating player" toggle introduced in 1.0.6 read as off after upgrading because the saved settings file didn't yet carry the new value. The plugin now persists the toggle through its settings store and defaults it to on for any partner who didn't have it set, matching the documented behavior.
 
@@ -269,6 +272,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.8 =
+Waveform colors auto-derive from your Player Color. Safe upgrade; existing manually-picked colors are preserved.
 
 = 1.0.7 =
 Fixes the Show floating player toggle reading as off after upgrade. Recommended for everyone on 1.0.6.

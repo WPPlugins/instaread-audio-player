@@ -165,6 +165,7 @@ class Instaread_Settings_Mapper {
             'show_attribution' => (bool) ($form_data['showAttribution'] ?? false),
             'show_audio_coming_soon' => (bool) ($form_data['showAudioComingSoon'] ?? true),
             'show_floating_player' => (bool) ($form_data['showFloatingPlayer'] ?? true),
+            'waveform_auto_derived' => (bool) ($form_data['waveformAutoDerived'] ?? true),
             'injection_context' => 'singular',
             'use_custom_position' => $use_custom_position,
             'injection_rules' => [
@@ -202,8 +203,12 @@ class Instaread_Settings_Mapper {
             'playerBackgroundColor' => '#FFFFFF',
             'playerLabelColor' => '#000000',
             'advertisementTextColor' => '#000000',
-            'waveformPlayedColor' => '#000000',
-            'waveformUnplayedColor' => '#6B7280',
+            // Defaults match React's Register seed: tint of the default
+            // primary #9266D8 (≈ rgb(146,102,216) blended 50/50 with white).
+            // Keeps the form's "first visit" state aligned with the seeded
+            // waveformAutoDerived=true above.
+            'waveformPlayedColor' => '#C8B2EB',
+            'waveformUnplayedColor' => '#C8B2EB',
             'timestampsColor' => '#000000',
             'displayAds' => true,
             'voiceAds' => true,
@@ -213,6 +218,7 @@ class Instaread_Settings_Mapper {
             'showAttribution' => false,
             'showAudioComingSoon' => true,
             'showFloatingPlayer' => true,
+            'waveformAutoDerived' => true,
             'playerPosition' => [
                 'useDefault' => true,
                 'customElement' => '.entry-content',
@@ -284,6 +290,7 @@ class Instaread_Settings_Mapper {
             'showAttribution' => isset($settings['show_attribution']) ? (bool) $settings['show_attribution'] : $defaults['showAttribution'],
             'showAudioComingSoon' => isset($settings['show_audio_coming_soon']) ? (bool) $settings['show_audio_coming_soon'] : $defaults['showAudioComingSoon'],
             'showFloatingPlayer' => isset($settings['show_floating_player']) ? (bool) $settings['show_floating_player'] : $defaults['showFloatingPlayer'],
+            'waveformAutoDerived' => isset($settings['waveform_auto_derived']) ? (bool) $settings['waveform_auto_derived'] : $defaults['waveformAutoDerived'],
             'playerPosition' => [
                 'useDefault'    => !$use_custom,
                 'customElement' => $target_selector,

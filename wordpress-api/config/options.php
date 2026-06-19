@@ -50,6 +50,7 @@ function instaread_wpapi_default_settings() {
         'show_attribution'  => false,
         'show_audio_coming_soon' => true,
         'show_floating_player' => true,
+        'waveform_auto_derived' => true,
         'use_custom_position' => false,
         'injection_rules'   => [],
         'manage_posts'      => ['option' => 'enable_all'],
