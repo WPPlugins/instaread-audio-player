@@ -383,8 +383,25 @@ class InstareadPlayerInjector {
                 $version
             );
 
+        // Optimizer opt-out attributes:
+        //   data-cfasync="false"       — Cloudflare Rocket Loader skips this tag.
+        //                                Rocket Loader otherwise rewrites async scripts
+        //                                through its proxy and breaks ES modules with
+        //                                CORS errors.
+        //   data-no-optimize="1"       — WP Rocket / Autoptimize: don't combine/minify.
+        //                                Combining a module into a non-module bundle
+        //                                breaks the import graph; cached hashes also
+        //                                go stale every minute because of the
+        //                                ?version= cache buster.
+        //   data-no-defer="1"          — WP Rocket / Autoptimize: don't re-defer
+        //                                (we already control loading via `async`).
+        //   data-no-minify="1"         — WP Rocket / Autoptimize: don't minify
+        //                                (the upstream file is already minified).
+        //   data-nitro-exclude         — NitroPack: don't proxy this script through
+        //                                its CDN, which would delay picking up new
+        //                                builds and serve stale modules.
         printf(
-            '<script type="module" async src="%s"></script>' . "\n",
+            '<script type="module" async data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude src="%s"></script>' . "\n",
             esc_url($script_url)
         );
     }

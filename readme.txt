@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.8
+Stable tag: 1.0.9
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.9 =
+* Internal: improved compatibility of the audio player script with third-party site optimization and asset-rewriting tools, so the player loads reliably across more hosting and CDN configurations. No setting changes required.
+
 = 1.0.8 =
 * Initial and Unplayed waveform colors now auto-derive from the Player Color as a lighter shade, so the waveform stays on-brand without extra setup. You can still pick either waveform color manually to override; once you do, future Player Color changes will not overwrite it.
 
@@ -272,6 +275,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.9 =
+Compatibility improvements for the audio player script across hosting and CDN setups. Safe upgrade; no configuration changes required.
 
 = 1.0.8 =
 Waveform colors auto-derive from your Player Color. Safe upgrade; existing manually-picked colors are preserved.
