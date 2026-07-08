@@ -135,7 +135,7 @@ export default function Submitted() {
       if (response.status === 404) {
         // Redirection with error parameter to show toast on landing page
         const wpData = (window as any).INSTAREAD_DATA || {};
-        window.location.href = `${wpData.siteUrl}/wp-admin/admin.php?page=instaread&ir_error=session_expired#/`;
+        window.location.href = `${wpData.adminUrl ? wpData.adminUrl.replace(/\/$/, "") + "/admin.php" : wpData.siteUrl + "/wp-admin/admin.php"}?page=instaread&ir_error=session_expired#/`;
         return;
       }
 

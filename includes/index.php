@@ -413,13 +413,31 @@ function instaread_enqueue_assets($hook) {
         true
     );
 
-    // Inject INSTAREAD_DATA into global scope
+    // Inject INSTAREAD_DATA into global scope.
+    //
+    // `siteUrl` deliberately trims a trailing "/wp-json/" from rest_url() so React
+    // can keep its existing `${siteUrl}/wp-json/instaread/v1/...` builder pattern
+    // unchanged. This handles WP installs where the core lives in a subdirectory
+    // (e.g. staging.realscreen.com/wp/) but the REST API is rewritten to the site
+    // root (staging.realscreen.com/wp-json/). site_url() returns the core dir and
+    // produces a broken /wp/wp-json/ path there; rest_url() honors the rewrite
+    // and returns the correct root. For a standard "WP installed at root"
+    // partner the two paths are identical, so this is safe for all customers.
+    //
+    // `adminUrl` and `homeUrl` are separately exposed for React code that needs
+    // to build wp-admin redirect URLs (which correctly live under site_url) or
+    // front-end URLs (home_url) — see SettingsManager.tsx session-expired redirects.
+    $rest_root = untrailingslashit(rest_url()); // e.g. https://example.com/wp-json
+    $rest_root = preg_replace('#/wp-json$#', '', $rest_root); // trim so React can append /wp-json/... itself
+
     wp_localize_script(
         'instaread-js',
         'INSTAREAD_DATA',
         [
             'pluginUrl'    => INSTAREAD_PLUGIN_URL,
-            'siteUrl'      => site_url(),
+            'siteUrl'      => $rest_root,
+            'adminUrl'     => admin_url(),
+            'homeUrl'      => home_url(),
             'nonce'        => wp_create_nonce('wp_rest'),
             'assetsBaseUrl' => $app_base,
             'audioBaseUrl'  => $app_base . 'audio/',

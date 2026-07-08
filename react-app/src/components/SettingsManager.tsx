@@ -115,7 +115,7 @@ export default function SettingsManager({ formData: initialFormData, onSave, ini
         } else if (response.status === 404) {
           console.warn('[AutoSync] ⚠️ Partner not found (404). Redirecting to setup...');
           const wpData = (window as any).INSTAREAD_DATA || {};
-          window.location.href = `${wpData.siteUrl}/wp-admin/admin.php?page=instaread&ir_error=session_expired#/`;
+          window.location.href = `${wpData.adminUrl ? wpData.adminUrl.replace(/\/$/, "") + "/admin.php" : wpData.siteUrl + "/wp-admin/admin.php"}?page=instaread&ir_error=session_expired#/`;
         } else {
           console.warn('[AutoSync] ⚠️ Sync failed:', response.status);
         }
@@ -331,7 +331,7 @@ export default function SettingsManager({ formData: initialFormData, onSave, ini
         setToastMessage('Account not found. Redirecting to setup...');
         const wpData = (window as any).INSTAREAD_DATA || {};
         setTimeout(() => {
-          window.location.href = `${wpData.siteUrl}/wp-admin/admin.php?page=instaread&ir_error=session_expired#/`;
+          window.location.href = `${wpData.adminUrl ? wpData.adminUrl.replace(/\/$/, "") + "/admin.php" : wpData.siteUrl + "/wp-admin/admin.php"}?page=instaread&ir_error=session_expired#/`;
         }, 1500);
       } else {
         setToastMessage('Sync failed: ' + (result.message || 'Unknown error'));
