@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.11
+Stable tag: 1.0.12
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.12 =
+* Reduces the delay between Instaread approving your site and the audio player appearing. Previously the plugin had to wait for its next hourly sync cycle to notice approval; now Instaread notifies your site directly at the moment of approval so the player becomes visible within seconds.
+
 = 1.0.11 =
 * The audio player now activates automatically the moment Instaread approves your site — no manual toggle needed. Existing sites where the toggle was inadvertently disabled during setup are re-enabled on their next hourly sync after approval.
 * Improves compatibility with popular performance, CDN, and asset-rewriting plugins (WP Rocket, Autoptimize, W3 Total Cache, LiteSpeed Cache, SiteGround Optimizer, Hummingbird, NitroPack, Swift Performance, and others) so the audio player loads reliably regardless of which optimizer is active.
@@ -288,6 +291,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.12 =
+Enables instant player activation on approval. Safe upgrade; no configuration changes required.
 
 = 1.0.11 =
 Improves setup experience: the player automatically appears once your site is approved. Also improves compatibility with popular caching and optimization plugins. Safe upgrade; existing customizations preserved.

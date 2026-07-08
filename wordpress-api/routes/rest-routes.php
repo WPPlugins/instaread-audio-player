@@ -50,8 +50,14 @@ class Instaread_Rest_Routes {
             'callback'            => [Instaread_Callback_Handler::class, 'handle'],
             'permission_callback' => $perm,
         ]);
+        // /sync accepts BOTH GET and POST. GET is the legacy manual-trigger
+        // path (admin curl / debugging). POST is the approval-triggered push
+        // from Instaread's Audio Processor — many hosts (e.g. realscreen.com)
+        // route anonymous GETs through a WAF login wall while allowing POST
+        // through unchanged, so making the same handler POST-callable is
+        // what lets the backend reach the plugin at all.
         register_rest_route(self::NAMESPACE, '/sync', [
-            'methods'             => 'GET',
+            'methods'             => 'GET, POST',
             'callback'            => [Instaread_Sync_Handler::class, 'trigger_sync'],
             'permission_callback' => $perm,
         ]);
