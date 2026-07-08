@@ -289,12 +289,25 @@ class InstareadSync {
             $new_settings['manage_posts'] = $settings['manage_posts'] ?? ['option' => 'enable_all'];
         }
 
+        // One-shot: the first time we observe partner approval, enable the
+        // visible player slot on the customer's behalf. Guarded by
+        // instaread_approval_auto_toggled_at so this fires exactly once per
+        // install — subsequent syncs (or the partner status flapping) will
+        // never re-flip. If the customer intentionally disables the toggle
+        // after we've enabled it here, their choice is respected forever.
+        $new_status = $partner_data['status'] ?? 'pending';
+        if ($new_status === 'accepted' && !get_option('instaread_approval_auto_toggled_at')) {
+            $new_settings['show_audio_coming_soon'] = true;
+            update_option('instaread_approval_auto_toggled_at', time());
+            error_log('[Instaread] First-time partner approval detected — enabled show_audio_coming_soon.');
+        }
+
         // Save back
         $saved = update_option('instaread_player_settings', $new_settings);
-        
+
         // Restore these critical global options
         update_option('instaread_provider_id', $partner_data['providerId'] ?? '');
-        update_option('instaread_status', $partner_data['status'] ?? 'pending');
+        update_option('instaread_status', $new_status);
         update_option('instaread_plugin_status', $partner_data['pluginStatus'] ?? 'activated');
         update_option('instaread_is_wordpress', $partner_data['isWordpress'] ?? true);
         

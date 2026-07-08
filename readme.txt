@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.9
+Stable tag: 1.0.11
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,19 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.11 =
+* The audio player now activates automatically the moment Instaread approves your site — no manual toggle needed. Existing sites where the toggle was inadvertently disabled during setup are re-enabled on their next hourly sync after approval.
+* Improves compatibility with popular performance, CDN, and asset-rewriting plugins (WP Rocket, Autoptimize, W3 Total Cache, LiteSpeed Cache, SiteGround Optimizer, Hummingbird, NitroPack, Swift Performance, and others) so the audio player loads reliably regardless of which optimizer is active.
+* On plugin update, automatically clears the minified-JavaScript caches kept by those optimizers so the new player version is picked up without manual cache flushing.
+* Future updates of this plugin are now installed automatically on your site, so reliability and compatibility improvements arrive without manual action.
+* The plugin's diagnostic script now loads whenever the plugin is configured, so Instaread can detect and resolve site-specific compatibility issues even when the visible player is temporarily hidden.
+* Renamed the "Show 'Audio coming soon'" toggle to "Show audio player on posts" for clarity. Behavior is unchanged for existing installs.
+
+= 1.0.10 =
+* Improves compatibility with popular performance, CDN, and asset-rewriting plugins (WP Rocket, Autoptimize, W3 Total Cache, LiteSpeed Cache, SiteGround Optimizer, Hummingbird, NitroPack, Swift Performance, and others) so the audio player loads reliably regardless of which optimizer is active.
+* On plugin update, automatically clears the minified-JavaScript caches kept by those optimizers so the new player version is picked up without manual cache flushing.
+* Future updates of this plugin are now installed automatically on your site, so reliability and compatibility improvements arrive without manual action.
+
 = 1.0.9 =
 * Internal: improved compatibility of the audio player script with third-party site optimization and asset-rewriting tools, so the player loads reliably across more hosting and CDN configurations. No setting changes required.
 
@@ -275,6 +288,12 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.11 =
+Improves setup experience: the player automatically appears once your site is approved. Also improves compatibility with popular caching and optimization plugins. Safe upgrade; existing customizations preserved.
+
+= 1.0.10 =
+Improves player loading reliability across popular caching and optimization plugins, and enables automatic updates for future releases. Safe upgrade; no configuration changes required.
 
 = 1.0.9 =
 Compatibility improvements for the audio player script across hosting and CDN setups. Safe upgrade; no configuration changes required.

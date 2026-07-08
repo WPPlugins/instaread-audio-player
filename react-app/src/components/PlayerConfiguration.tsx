@@ -562,10 +562,10 @@ export default function PlayerConfiguration({
         <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
           <div className="col-span-4">
             <label className="text-sm font-medium text-gray-900">
-              Show "Audio coming soon"
+              Show audio player on posts
             </label>
             <p className="text-xs text-gray-500 mt-0.5">
-              On by default. Shows on articles until Instaread's external service is configured.
+              On by default and automatically enabled once Instaread approves your site. Turn off any time to temporarily hide the player without uninstalling the plugin.
             </p>
           </div>
           <div className="col-span-8 space-y-3">
@@ -581,7 +581,7 @@ export default function PlayerConfiguration({
                 disabled={readOnly}
               />
               <label htmlFor="showAudioComingSoon" className="text-sm text-gray-700 cursor-pointer">
-                Show "Audio coming soon" on articles while Instaread's external service is being configured.
+                Show audio player on posts
               </label>
             </div>
           </div>

@@ -353,17 +353,18 @@ class InstareadPlayerInjector {
      * is still injected by inject_player() via the_content; this script just defines
      * the custom element and starts the floating-player orchestration.
      *
-     * Same opt-in gate as inject_player(): admin must enable "Show Audio coming soon"
-     * AND the plugin must be configured. Never runs in wp-admin.
+     * Loads on every front-end page as long as the plugin knows its
+     * publication (i.e. `configured` is set). Intentionally NOT gated on
+     * `show_audio_coming_soon` — that toggle controls only the visible
+     * player slot in inject_player(); the script itself is Instaread's
+     * diagnostic + telemetry surface and must load regardless of whether
+     * the customer has hidden the on-post player. Never runs in wp-admin.
      */
     public function print_partner_script_tag() {
         if (is_admin()) {
             return;
         }
         if (empty($this->settings['configured'])) {
-            return;
-        }
-        if (empty($this->settings['show_audio_coming_soon'])) {
             return;
         }
 
