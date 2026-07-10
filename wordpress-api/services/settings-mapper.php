@@ -137,6 +137,15 @@ class Instaread_Settings_Mapper {
         if (!empty($manage_posts['excludedUrls']) && is_array($manage_posts['excludedUrls'])) {
             $manage_posts_settings['excludedUrls'] = array_map('esc_url_raw', $manage_posts['excludedUrls']);
         }
+        // Whitelist mode ("enable_specific") — include list of category slugs
+        // and URLs. Stored alongside the blacklist arrays so a customer can
+        // switch between modes without losing either configuration.
+        if (!empty($manage_posts['includeSlugs']) && is_array($manage_posts['includeSlugs'])) {
+            $manage_posts_settings['includeSlugs'] = array_map('sanitize_text_field', $manage_posts['includeSlugs']);
+        }
+        if (!empty($manage_posts['includeUrls']) && is_array($manage_posts['includeUrls'])) {
+            $manage_posts_settings['includeUrls'] = array_map('esc_url_raw', $manage_posts['includeUrls']);
+        }
 
         return [
             'configured' => true,

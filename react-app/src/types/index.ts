@@ -52,15 +52,22 @@ export interface FormData {
     position?: "above" | "below" | "inside";
   };
   managePosts?: {
-    option: "enable_all" | "enable_date_range" | "manual";
+    option: "enable_all" | "enable_date_range" | "enable_specific" | "manual";
     dateRange?: {
       filterType: "after" | "before" | "between";
       date?: string;
       startDate?: string;
       endDate?: string;
     };
+    // Blacklist mode ("manual"): categories + URLs to EXCLUDE.
     manualSlugs?: string[];
     excludedUrls?: string[];
+    // Whitelist mode ("enable_specific"): categories + URLs to INCLUDE.
+    // Player renders only for posts whose category or URL matches; everything
+    // else is silent. Mirrors the manual/blacklist shape so the UI can reuse
+    // the same input pattern.
+    includeSlugs?: string[];
+    includeUrls?: string[];
   };
   partnerKey?: string;
   adsTxt?: string;

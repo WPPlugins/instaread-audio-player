@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.14
+Stable tag: 1.1.0
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,11 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.1.0 =
+* New "Enable On Specific Posts" mode in Manage Posts: choose the categories or specific URLs where the audio player should appear. Everything outside your selection stays silent, so you can launch the player on part of your site without touching the rest.
+* Manage Posts options are now ordered from broadest to narrowest reach: Enable On All Posts, Enable On All Posts Published (date range), Enable On Specific Posts (new), Disable On Specific Posts.
+* Safe upgrade. Existing configurations are preserved unchanged.
+
 = 1.0.14 =
 * The post-setup screen now explains what happens during and after approval, so you know exactly when the audio player becomes visible on your posts.
 * If you turn "Show audio player on posts" off before connecting to Instaread, the setup screen now acknowledges that readers see nothing during setup and confirms we will automatically turn the toggle back on once your site is approved.
@@ -299,6 +304,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Adds a new "Enable On Specific Posts" mode so you can turn the audio player on for just a few categories or URLs. Safe upgrade; existing settings are preserved.
 
 = 1.0.14 =
 Clearer post-setup messaging so you know what happens between connecting and going live. Safe upgrade; no configuration changes required.

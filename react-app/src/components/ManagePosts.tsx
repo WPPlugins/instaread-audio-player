@@ -10,6 +10,7 @@ import { FormData } from "@/types";
 type PlayerActivationOption =
   | "enable_all"
   | "enable_date_range"
+  | "enable_specific"
   | "manual";
 
 type DateFilterType = "after" | "before" | "between";
@@ -26,6 +27,8 @@ interface ManagePostsProps {
     };
     manualSlugs?: string[];
     excludedUrls?: string[];
+    includeSlugs?: string[];
+    includeUrls?: string[];
   }) => void;
   onSubmit?: (data: {
     option: PlayerActivationOption;
@@ -37,6 +40,8 @@ interface ManagePostsProps {
     };
     manualSlugs?: string[];
     excludedUrls?: string[];
+    includeSlugs?: string[];
+    includeUrls?: string[];
   }) => void;
   readOnly?: boolean;
 }
@@ -75,6 +80,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
   // Excluded URLs state
   const [excludedUrls, setExcludedUrls] = useState<string[]>(managePostsData.excludedUrls || []);
   const [urlInputValue, setUrlInputValue] = useState<string>("");
+
+  // Include list state — for the "enable_specific" whitelist mode. Kept
+  // separate from manualSlugs/excludedUrls so a customer who toggles between
+  // whitelist and blacklist modes doesn't lose either configuration.
+  const [includeSlugs, setIncludeSlugs] = useState<string[]>(managePostsData.includeSlugs || []);
+  const [includeUrls, setIncludeUrls] = useState<string[]>(managePostsData.includeUrls || []);
+  const [includeUrlInputValue, setIncludeUrlInputValue] = useState<string>("");
 
   // Categories state
   const [availableCategories, setAvailableCategories] = useState<{ id: number, name: string, slug: string }[]>([]);
@@ -131,6 +143,12 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
       if (formData.managePosts.excludedUrls) {
         setExcludedUrls(formData.managePosts.excludedUrls);
       }
+      if (formData.managePosts.includeSlugs) {
+        setIncludeSlugs(formData.managePosts.includeSlugs);
+      }
+      if (formData.managePosts.includeUrls) {
+        setIncludeUrls(formData.managePosts.includeUrls);
+      }
     }
   }, [formData.managePosts]);
 
@@ -139,7 +157,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
     date?: string;
     startDate?: string;
     endDate?: string;
-  }, slugs?: string[], urls?: string[]) => {
+  }, slugs?: string[], urls?: string[], incSlugs?: string[], incUrls?: string[]) => {
     const data: {
       option: PlayerActivationOption;
       dateRange?: {
@@ -150,6 +168,8 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
       };
       manualSlugs?: string[];
       excludedUrls?: string[];
+      includeSlugs?: string[];
+      includeUrls?: string[];
     } = {
       option,
     };
@@ -162,6 +182,11 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
       // Always include both arrays if they exist, or use current state if passed undefined
       data.manualSlugs = slugs !== undefined ? slugs : manualPostSlugs;
       data.excludedUrls = urls !== undefined ? urls : excludedUrls;
+    }
+
+    if (option === "enable_specific") {
+      data.includeSlugs = incSlugs !== undefined ? incSlugs : includeSlugs;
+      data.includeUrls = incUrls !== undefined ? incUrls : includeUrls;
     }
 
     console.log('[ManagePosts] updateFormData sending to parent:', data);
@@ -227,6 +252,18 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
     updateFormData("manual", undefined, undefined, newUrls);
   };
 
+  const handleRemoveIncludeSlug = (slugToRemove: string) => {
+    const newSlugs = includeSlugs.filter(slug => slug !== slugToRemove);
+    setIncludeSlugs(newSlugs);
+    updateFormData("enable_specific", undefined, undefined, undefined, newSlugs, undefined);
+  };
+
+  const handleRemoveIncludeUrl = (urlToRemove: string) => {
+    const newUrls = includeUrls.filter(url => url !== urlToRemove);
+    setIncludeUrls(newUrls);
+    updateFormData("enable_specific", undefined, undefined, undefined, undefined, newUrls);
+  };
+
   const formatDate = (date: Date): string => {
     const day = String(date.getDate()).padStart(2, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -257,6 +294,8 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
               });
             } else if (option === "manual") {
               updateFormData(option, undefined, manualPostSlugs);
+            } else if (option === "enable_specific") {
+              updateFormData(option, undefined, undefined, undefined, includeSlugs, includeUrls);
             } else {
               updateFormData(option);
             }
@@ -404,7 +443,154 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
             </div>
           </div>
 
-          {/* Option 3: Disable On Specific Posts (Blacklist) */}
+          {/* Option 3: Enable On Specific Posts (Whitelist) */}
+          <div className="flex items-start gap-4">
+            <RadioGroupItem
+              value="enable_specific"
+              id="enable_specific"
+              className="mt-1"
+            />
+            <div className="flex-1">
+              <label
+                htmlFor="enable_specific"
+                className="block text-base font-medium text-gray-900 cursor-pointer"
+              >
+                Enable On Specific Posts
+              </label>
+              <p className="text-sm text-gray-600 mt-1">
+                Enable Instaread Audio Player ONLY on posts in these categories or URLs.
+              </p>
+
+              {/* Show input fields when enable_specific option is selected */}
+              {selectedOption === "enable_specific" && !readOnly && (
+                <div className="mt-6 space-y-6">
+
+                  {/* SECTION 1: INCLUDE CATEGORIES */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-gray-700">1. Include Categories <span className="text-red-500">*</span></h3>
+
+                    {/* Chips display for Categories */}
+                    {includeSlugs.length > 0 && (
+                      <div className="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
+                        {includeSlugs.map((slug, index) => (
+                          <div
+                            key={index}
+                            className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm font-medium border border-blue-200"
+                          >
+                            <span>Category: "{availableCategories.find(c => c.slug === slug)?.name || slug}"</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveIncludeSlug(slug)}
+                              className="hover:text-blue-900"
+                              title="Remove"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
+                                <circle cx="6" cy="6" r="6" fill="currentColor" opacity="0.2" />
+                                <path d="M8 4L4 8M4 4L8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Select
+                        disabled={loadingCategories}
+                        onValueChange={(slug) => {
+                          if (slug && !includeSlugs.includes(slug)) {
+                            const newSlugs = [...includeSlugs, slug];
+                            setIncludeSlugs(newSlugs);
+                            updateFormData("enable_specific", undefined, undefined, undefined, newSlugs, undefined);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="w-full h-[50px]">
+                          <SelectValue placeholder={loadingCategories ? "Loading categories..." : "Select a category to include"} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[200px]">
+                          {availableCategories.length > 0 ? (
+                            availableCategories.map(cat => (
+                              <SelectItem key={cat.id} value={cat.slug} disabled={includeSlugs.includes(cat.slug)}>
+                                {cat.name}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="p-2 text-sm text-gray-500 text-center">
+                              {loadingCategories ? "Loading..." : "No categories found"}
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      • Select categories to include. Only posts in the selected categories will have the player enabled.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-200 my-4"></div>
+
+                  {/* SECTION 2: INCLUDE URLS */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-gray-700">2. Include Specific URLs <span className="text-red-500">*</span></h3>
+
+                    {/* Chips display for URLs */}
+                    {includeUrls.length > 0 && (
+                      <div className="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
+                        {includeUrls.map((url, index) => (
+                          <div
+                            key={index}
+                            className="inline-flex items-center gap-2 px-3 py-1 bg-green-50 text-green-700 rounded-full text-sm font-medium border border-green-200"
+                          >
+                            <span className="truncate max-w-[200px]">{url}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveIncludeUrl(url)}
+                              className="hover:text-green-900"
+                              title="Remove"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
+                                <circle cx="6" cy="6" r="6" fill="currentColor" opacity="0.2" />
+                                <path d="M8 4L4 8M4 4L8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        value={includeUrlInputValue}
+                        onChange={(e) => setIncludeUrlInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && includeUrlInputValue.trim()) {
+                            e.preventDefault();
+                            const url = includeUrlInputValue.trim();
+                            if (url && !includeUrls.includes(url)) {
+                              const newUrls = [...includeUrls, url];
+                              setIncludeUrls(newUrls);
+                              updateFormData("enable_specific", undefined, undefined, undefined, undefined, newUrls);
+                            }
+                            setIncludeUrlInputValue("");
+                          }
+                        }}
+                        placeholder="Type Full URL (e.g. https://mysite.com/page/)"
+                        className="w-full h-[50px] px-4 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      • Enter the full address of the page/post to enable.
+                    </p>
+                  </div>
+
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Option 4: Disable On Specific Posts (Blacklist) */}
           <div className="flex items-start gap-4">
             <RadioGroupItem
               value="manual"

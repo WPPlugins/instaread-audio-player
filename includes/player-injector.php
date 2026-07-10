@@ -94,6 +94,78 @@ class InstareadPlayerInjector {
             case 'disable_all':
                 return false;
                 
+            case 'enable_specific':
+                // Whitelist mode: player renders ONLY when the post matches an
+                // include-list entry. Empty include lists = fail-safe silence
+                // (no accidental global-enable when the customer forgot to
+                // pick any categories/URLs). Mirrors the manual/blacklist
+                // shape but inverted: match → allow, miss → block.
+
+                $include_slugs = $manage_posts['includeSlugs'] ?? [];
+                $include_urls = $manage_posts['includeUrls'] ?? [];
+
+                if (empty($include_slugs) && empty($include_urls)) {
+                    $this->log('Whitelist mode: no inclusions specified, BLOCKING player (nothing whitelisted)');
+                    return false;
+                }
+
+                // --- 1. Check Categories ---
+                if (!empty($include_slugs)) {
+                    foreach ($include_slugs as $cat_slug) {
+                        $cat_slug = trim($cat_slug);
+                        if (empty($cat_slug)) continue;
+
+                        if (has_category($cat_slug, $post)) {
+                            $this->log("Whitelist mode: matched Category '$cat_slug', ALLOWING player");
+                            return true;
+                        }
+                    }
+                }
+
+                // --- 2. Check URLs ---
+                if (!empty($include_urls)) {
+                    $current_permalink = get_permalink($post);
+                    if (!is_string($current_permalink)) {
+                        $current_permalink = '';
+                    }
+
+                    $https_raw  = isset($_SERVER['HTTPS']) ? sanitize_text_field(wp_unslash($_SERVER['HTTPS'])) : '';
+                    $https_on   = $https_raw !== '' && strtolower($https_raw) !== 'off';
+                    $server_port = isset($_SERVER['SERVER_PORT']) ? absint(wp_unslash($_SERVER['SERVER_PORT'])) : 0;
+                    $port_443   = $server_port === 443;
+                    $protocol   = ($https_on || $port_443) ? "https://" : "http://";
+                    $http_host = isset($_SERVER['HTTP_HOST']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_HOST'])) : '';
+                    $request_uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '';
+                    $current_request_url = $protocol . $http_host . $request_uri;
+
+                    $this->log("Whitelist mode: checking URL inclusions against permalink='$current_permalink'");
+
+                    foreach ($include_urls as $inc_url) {
+                        $inc_url = trim((string) $inc_url);
+                        if ($inc_url === '') continue;
+
+                        // Same normalize + exact/prefix match logic as the
+                        // blacklist path — a customer expecting "URL X enables
+                        // its sub-pages too" gets consistent behavior across
+                        // both modes.
+                        $norm_inc_url = rtrim($inc_url, '/');
+                        $norm_permalink = rtrim($current_permalink, '/');
+                        $norm_request = rtrim($current_request_url, '/');
+
+                        if ($norm_permalink === $norm_inc_url ||
+                            $norm_request === $norm_inc_url ||
+                            strpos($norm_permalink, $norm_inc_url) === 0 ||
+                            strpos($norm_request, $norm_inc_url) === 0
+                        ) {
+                            $this->log("Whitelist mode: matched URL '$inc_url', ALLOWING player");
+                            return true;
+                        }
+                    }
+                }
+
+                $this->log('Whitelist mode: no matching inclusions found, BLOCKING player');
+                return false;
+
             case 'manual':
                 // For manual mode (Blacklist):
                 // 1. Check Categories (manualSlugs)
