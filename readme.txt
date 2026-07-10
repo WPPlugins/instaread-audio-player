@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,11 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.1.1 =
+* Manage Posts sections now make clear you can pick just categories, just URLs, or both — sections are combined, and either alone is enough to control which posts get the player. Helpful when the posts you want are scattered across many categories.
+* Refreshed the helper text under each section so the multi-select behavior (add one category or URL at a time; leave a section empty if you don't need it) is easier to follow.
+* Safe upgrade. Existing configurations are preserved unchanged.
+
 = 1.1.0 =
 * New "Enable On Specific Posts" mode in Manage Posts: choose the categories or specific URLs where the audio player should appear. Everything outside your selection stays silent, so you can launch the player on part of your site without touching the rest.
 * Manage Posts options are now ordered from broadest to narrowest reach: Enable On All Posts, Enable On All Posts Published (date range), Enable On Specific Posts (new), Disable On Specific Posts.
@@ -304,6 +309,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Clarifies the Manage Posts UI so you can target posts by category only, URL only, or both. Safe upgrade; existing settings are preserved.
 
 = 1.1.0 =
 Adds a new "Enable On Specific Posts" mode so you can turn the audio player on for just a few categories or URLs. Safe upgrade; existing settings are preserved.

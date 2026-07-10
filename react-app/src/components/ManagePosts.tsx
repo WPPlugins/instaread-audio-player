@@ -465,9 +465,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
               {selectedOption === "enable_specific" && !readOnly && (
                 <div className="mt-6 space-y-6">
 
+                  <p className="text-xs text-gray-600 italic">
+                    Add at least one category or specific URL below. Sections are combined — a post that matches any selected category OR any listed URL will have the player enabled.
+                  </p>
+
                   {/* SECTION 1: INCLUDE CATEGORIES */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">1. Include Categories <span className="text-red-500">*</span></h3>
+                    <h3 className="text-sm font-semibold text-gray-700">1. Include Categories</h3>
 
                     {/* Chips display for Categories */}
                     {includeSlugs.length > 0 && (
@@ -524,7 +528,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                       </Select>
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Select categories to include. Only posts in the selected categories will have the player enabled.
+                      • Pick one or more categories. Every post in the selected categories will have the player enabled. Leave empty if you only want to target individual URLs below.
                     </p>
                   </div>
 
@@ -532,7 +536,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
 
                   {/* SECTION 2: INCLUDE URLS */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">2. Include Specific URLs <span className="text-red-500">*</span></h3>
+                    <h3 className="text-sm font-semibold text-gray-700">2. Include Specific URLs</h3>
 
                     {/* Chips display for URLs */}
                     {includeUrls.length > 0 && (
@@ -581,7 +585,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                       />
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Enter the full address of the page/post to enable.
+                      • Enter one URL per line (press Enter after each). Useful when the posts you want are scattered across many categories, or when a specific post has no category at all.
                     </p>
                   </div>
 
@@ -612,9 +616,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
               {selectedOption === "manual" && !readOnly && (
                 <div className="mt-6 space-y-6">
 
+                  <p className="text-xs text-gray-600 italic">
+                    Add at least one category or specific URL below. Sections are combined — a post that matches any selected category OR any listed URL will have the player disabled.
+                  </p>
+
                   {/* SECTION 1: EXCLUDE CATEGORIES */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">1. Exclude Categories <span className="text-red-500">*</span></h3>
+                    <h3 className="text-sm font-semibold text-gray-700">1. Exclude Categories</h3>
 
                     {/* Chips display for Categories */}
                     {manualPostSlugs.length > 0 && (
@@ -671,7 +679,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                       </Select>
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Select categories to exclude. All posts in the selected categories will have the player disabled.
+                      • Pick one or more categories. Every post in the selected categories will have the player disabled. Leave empty if you only want to target individual URLs below.
                     </p>
                   </div>
 
@@ -679,7 +687,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
 
                   {/* SECTION 2: EXCLUDE URLS */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">2. Exclude Specific URLs <span className="text-red-500">*</span></h3>
+                    <h3 className="text-sm font-semibold text-gray-700">2. Exclude Specific URLs</h3>
 
                     {/* Chips display for URLs */}
                     {excludedUrls.length > 0 && (
@@ -731,7 +739,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                       />
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Enter the full address of the page/post to disable.
+                      • Enter one URL per line (press Enter after each). Useful when the posts you want silenced are scattered across many categories, or when a specific post has no category at all.
                     </p>
                   </div>
 
