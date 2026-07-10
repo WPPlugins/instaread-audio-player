@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,11 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.0 =
+* Notifies the Instaread team the moment you activate the plugin so we can proactively help if you have questions during setup, and again if the plugin is later deactivated. No personal reader data is sent — only your site URL, WordPress admin email, and versions, so we know who to reach out to.
+* Internal improvement: the plugin no longer inlines its layout-reservation styles on sites that haven't completed "Connect to Instaread" yet, keeping the page a little cleaner during the setup window.
+* Safe upgrade. No configuration changes required; existing settings are preserved.
+
 = 1.1.1 =
 * Manage Posts sections now make clear you can pick just categories, just URLs, or both — sections are combined, and either alone is enough to control which posts get the player. Helpful when the posts you want are scattered across many categories.
 * Refreshed the helper text under each section so the multi-select behavior (add one category or URL at a time; leave a section empty if you don't need it) is easier to follow.
@@ -309,6 +314,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Lets the Instaread team know when you activate or deactivate the plugin so we can help promptly. Safe upgrade; existing settings are preserved.
 
 = 1.1.1 =
 Clarifies the Manage Posts UI so you can target posts by category only, URL only, or both. Safe upgrade; existing settings are preserved.

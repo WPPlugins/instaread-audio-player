@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instaread Audio Player — Text-to-Speech & Article-to-Audio
  * Description: Adds the Instaread AI-powered audio player to your posts, letting readers listen to your articles in natural-sounding voices.
- * Version:     1.1.1
+ * Version:     1.2.0
  * Author:      Instaread
  * Author URI:  https://instaread.co
  * License:     GPLv2 or later
@@ -24,7 +24,7 @@ define('INSTAREAD_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Mirror of the Version: header above. Read by the upgrade-detection logic in
 // includes/optimizer-compat.php so we don't have to parse the file header on
 // every request (get_plugin_data is expensive).
-define('INSTAREAD_PLUGIN_VERSION', '1.1.1');
+define('INSTAREAD_PLUGIN_VERSION', '1.2.0');
 
 // Load dashboard UI only in WordPress admin
 if (is_admin()) {
@@ -74,6 +74,48 @@ function instaread_on_activate() {
             $code = wp_remote_retrieve_response_code($response);
         }
     }
+
+    // Notify partnerships that the plugin was activated on this site — even
+    // if the customer never completes the Connect to Instaread flow. Lets us
+    // proactively reach out to stalled installs. Dedupe at the 24h boundary
+    // via instaread_last_activation_notified so a customer who
+    // activate/deactivate loops during testing doesn't spam our inbox.
+    instaread_notify_plugin_activation();
+}
+
+/**
+ * Fire a one-shot POST to Studio's /v1/wordpress/plugin-activated so the
+ * internal team gets an email about a new plugin activation. Guarded by a
+ * 24h WP option so repeated activate hooks (deactivate → activate cycles,
+ * WP core upgrades that re-run activation hooks, etc.) don't repeatedly
+ * ping our servers or spam the recipient list.
+ */
+function instaread_notify_plugin_activation() {
+    $last_sent = (int) get_option('instaread_last_activation_notified', 0);
+    if ($last_sent && (time() - $last_sent) < 86400) {
+        return;
+    }
+
+    $endpoint = instaread_wpapi_remote_api_base_url() . '/v1/wordpress/plugin-activated';
+    $body = [
+        'siteUrl'       => home_url(),
+        'adminEmail'    => get_option('admin_email', ''),
+        'pluginVersion' => defined('INSTAREAD_PLUGIN_VERSION') ? INSTAREAD_PLUGIN_VERSION : '',
+        'wpVersion'     => get_bloginfo('version'),
+    ];
+    $response = wp_remote_post($endpoint, [
+        'headers'   => ['Content-Type' => 'application/json'],
+        'body'      => wp_json_encode($body),
+        'timeout'   => 10,
+        'sslverify' => true,
+        'blocking'  => false, // fire-and-forget — activation shouldn't wait on us
+    ]);
+
+    // Always record the send attempt so a temporary API outage doesn't cause
+    // the plugin to re-notify on the next activation event. We accept that
+    // one dropped notification is better than a duplicate storm.
+    update_option('instaread_last_activation_notified', time());
+    unset($response); // suppress "unused variable" hint from static analyzers
 }
 
 register_deactivation_hook(__FILE__, 'instaread_on_deactivate');
@@ -87,29 +129,44 @@ function instaread_on_deactivate() {
 
 /**
  * Send a deactivation signal to the Instaread backend API.
- * Sets the partner status to 'deactivated' in the remote DB.
+ * Sets the partner status to 'deactivated' in the remote DB and fires an
+ * internal team notification so partnerships can follow up on churn.
+ *
+ * When the plugin was never connected (no publication saved) we still POST
+ * — Studio treats an unknown publication as an internal-notification-only
+ * event so we hear about deactivations from customers who stalled at
+ * activation. Also clears the activation-dedupe timestamp so a
+ * deactivate → reactivate cycle produces both an activation and a
+ * deactivation email again.
  */
 function instaread_send_deactivation_signal() {
     $settings    = get_option('instaread_player_settings', []);
     $publication = $settings['publication'] ?? '';
 
-    if (empty($publication)) {
-        return;
-    }
+    // Reset the activate-dedupe timestamp so a future reactivation of this
+    // install produces a fresh notification.
+    delete_option('instaread_last_activation_notified');
 
     $endpoint = instaread_wpapi_remote_api_base_url() . '/v1/wordpress/deactivate';
 
+    // Fall back to the site host when publication is empty so partnerships
+    // still gets a useful identifier in the email subject.
+    $publication_or_host = !empty($publication)
+        ? $publication
+        : preg_replace('#^https?://#', '', home_url());
+
     $response = wp_remote_post($endpoint, [
-        'headers' => ['Content-Type' => 'application/json'],
-        'body'    => wp_json_encode(['publication' => $publication]),
-        'timeout' => 10,
+        'headers'   => ['Content-Type' => 'application/json'],
+        'body'      => wp_json_encode([
+            'publication' => $publication_or_host,
+            'siteUrl'     => home_url(),
+        ]),
+        'timeout'   => 10,
         'sslverify' => true,
+        'blocking'  => false, // fire-and-forget — deactivation shouldn't wait on us
     ]);
 
-    if (is_wp_error($response)) {
-    } else {
-        $code = wp_remote_retrieve_response_code($response);
-    }
+    unset($response); // suppress "unused variable" hint from static analyzers
 }
 
 // Hook the cron action

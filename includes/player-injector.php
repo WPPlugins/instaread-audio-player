@@ -395,8 +395,20 @@ class InstareadPlayerInjector {
     
     /**
      * Enqueue player slot styles
+     *
+     * Gated on `configured` so a plugin that's activated but never connected
+     * to Instaread doesn't ship layout-reservation CSS to visitors. Before
+     * this guard the ~2 KB inline stylesheet loaded on every front-end page
+     * from the moment activation happened, even though no player would ever
+     * render on that site — dead bytes plus a stray fingerprint on customer
+     * sites that stalled at plugin activation. Once the customer completes
+     * Connect to Instaread, `configured` flips to true and the CSS resumes.
      */
     public function enqueue_player_styles() {
+        if (empty($this->settings['configured'])) {
+            return;
+        }
+
         // Reserve the player's final height per design + viewport so the swap from
         // loader/placeholder to the real player produces no cumulative layout shift.
         // Mobile-first (<650px) base values; the min-width:650px block sets desktop heights.
