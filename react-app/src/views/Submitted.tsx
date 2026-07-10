@@ -11,6 +11,12 @@ export default function Submitted() {
   const navigate = useNavigate();
   const [isSyncing, setIsSyncing] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  // The "Show audio player on posts" toggle state at load time. Pending-state
+  // copy branches on this — if the customer turned the toggle off before
+  // Connect, readers see nothing right now, and the copy has to acknowledge
+  // that instead of implying the placeholder is visible. Defaults to true
+  // (matches the seed default) while the sync request is in-flight.
+  const [showAudioComingSoon, setShowAudioComingSoon] = useState<boolean>(true);
   const [adsStatus, setAdsStatus] = useState<'idle' | 'checking' | 'verified' | 'failed' | 'not_found' | 'error'>('idle');
   const [adsMessage, setAdsMessage] = useState<string>('');
 
@@ -144,6 +150,17 @@ export default function Submitted() {
         const currentStatus = result.settings?.status || result.status;
         setStatus(currentStatus);
 
+        // Toggle state that drives the pending-state copy branch. Sync response
+        // returns showAudioComingSoon (mapped in settings-mapper.php). Snake_case
+        // fallback matches other reads in this component.
+        const currentShowAudio =
+          typeof result.settings?.showAudioComingSoon === 'boolean'
+            ? result.settings.showAudioComingSoon
+            : typeof result.settings?.show_audio_coming_soon === 'boolean'
+              ? result.settings.show_audio_coming_soon
+              : true;
+        setShowAudioComingSoon(currentShowAudio);
+
         // If settings return a website URL, use it
         let websiteUrl = result.settings?.websiteUrl || result.settings?.website_url;
 
@@ -241,13 +258,64 @@ export default function Submitted() {
                 </span>
               </div>
 
-              <p className="text-lg text-gray-600 mb-6 leading-relaxed max-w-md mx-auto" style={{ margin: '0 auto 1.5rem', textAlign: 'center', maxWidth: '28rem' }}>
-                {isAccepted
-                  ? 'Your Instaread Audio Player has been approved!'
-                  : isRejected
-                    ? <>Your request to Connect to Instaread has been rejected. Please <Link to="/contact" className="text-blue-600 hover:underline font-medium">contact us</Link> to learn more about the rejection.</>
-                    : "Your request has been received. Instaread's external audio service is being configured for this domain. Setup typically takes up to 1 business day while we prepare the audio pipeline and confirm advertiser eligibility. You can continue to configure your player settings in the meantime."}
-              </p>
+              {/* Status-aware body copy. Rejected stays a single paragraph.
+                  Pending branches on the current show_audio_coming_soon toggle
+                  because customers who staged the launch (toggle off before
+                  Connect) need different guidance than the default flow. */}
+              {isRejected ? (
+                <p className="text-lg text-gray-600 mb-6 leading-relaxed max-w-md mx-auto" style={{ margin: '0 auto 1.5rem', textAlign: 'center', maxWidth: '28rem' }}>
+                  Your request to Connect to Instaread has been rejected. Please <Link to="/contact" className="text-blue-600 hover:underline font-medium">contact us</Link> to learn more about the rejection.
+                </p>
+              ) : isAccepted ? (
+                <div className="text-left mb-6 max-w-xl mx-auto" style={{ margin: '0 auto 1.5rem', maxWidth: '36rem' }}>
+                  <p className="text-lg text-gray-700 leading-relaxed mb-4" style={{ textAlign: 'center' }}>
+                    Your Instaread Audio Player has been approved and is live on your posts.
+                  </p>
+                  <p className="text-base text-gray-700 font-semibold mb-3">What happens now:</p>
+                  <ul className="list-disc pl-6 space-y-3 text-base text-gray-600 leading-relaxed" style={{ listStyleType: 'disc', listStylePosition: 'outside', paddingLeft: '1.5rem', marginLeft: 0 }}>
+                    <li style={{ display: 'list-item' }}>
+                      Audio for each article generates automatically the first time a reader loads that page — usually within 3&ndash;5 minutes. Until then, that specific article briefly shows the &ldquo;Audio coming soon&rdquo; placeholder.
+                    </li>
+                    <li style={{ display: 'list-item' }}>
+                      We&rsquo;ve turned &ldquo;Show audio player on posts&rdquo; on for you so the player renders on your posts. You can change this any time from Audio Player settings.
+                    </li>
+                    <li style={{ display: 'list-item' }}>
+                      Fine-tune position, voice, ads settings, and more from the sidebar on the left.
+                    </li>
+                  </ul>
+                </div>
+              ) : (
+                <div className="text-left mb-6 max-w-xl mx-auto" style={{ margin: '0 auto 1.5rem', maxWidth: '36rem' }}>
+                  <p className="text-lg text-gray-700 leading-relaxed mb-4" style={{ textAlign: 'center' }}>
+                    Your request has been received and Instaread is now setting up audio for this domain.
+                  </p>
+                  <p className="text-base text-gray-700 font-semibold mb-3">While you wait:</p>
+                  <ul className="list-disc pl-6 space-y-3 text-base text-gray-600 leading-relaxed" style={{ listStyleType: 'disc', listStylePosition: 'outside', paddingLeft: '1.5rem', marginLeft: 0 }}>
+                    <li style={{ display: 'list-item' }}>
+                      Our team reviews the site and confirms advertiser eligibility. Approvals typically complete within a few hours.
+                    </li>
+                    {showAudioComingSoon ? (
+                      <>
+                        <li style={{ display: 'list-item' }}>
+                          Your posts currently show an &ldquo;Audio coming soon&rdquo; placeholder to visitors. The moment Instaread approves your domain, the placeholder switches to the real player automatically — no action needed from you. Audio for each article generates the first time a reader loads that page.
+                        </li>
+                        <li style={{ display: 'list-item' }}>
+                          Prefer to hide the placeholder until you&rsquo;re ready to launch? Turn off &ldquo;Show audio player on posts&rdquo; in Audio Player settings. Once Instaread approves your site, we&rsquo;ll automatically turn it back on so your player goes live.
+                        </li>
+                      </>
+                    ) : (
+                      <>
+                        <li style={{ display: 'list-item' }}>
+                          You&rsquo;ve turned off &ldquo;Show audio player on posts&rdquo;, so nothing appears to your readers right now.
+                        </li>
+                        <li style={{ display: 'list-item' }}>
+                          Once Instaread approves your site, we&rsquo;ll automatically turn &ldquo;Show audio player on posts&rdquo; back on so your player goes live. Audio for each article will generate the first time a reader loads that page. You can always turn it back off later from Audio Player settings if you want to hide the player again.
+                        </li>
+                      </>
+                    )}
+                  </ul>
+                </div>
+              )}
 
               {/* Ads Verification Status Indicator (informational — no error styling) */}
               {!isRejected && adsStatus !== 'idle' && (

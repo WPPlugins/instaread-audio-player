@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.0.13
+Stable tag: 1.0.14
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,11 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.0.14 =
+* The post-setup screen now explains what happens during and after approval, so you know exactly when the audio player becomes visible on your posts.
+* If you turn "Show audio player on posts" off before connecting to Instaread, the setup screen now acknowledges that readers see nothing during setup and confirms we will automatically turn the toggle back on once your site is approved.
+* Safe upgrade. Copy-only change, no behavior changes.
+
 = 1.0.13 =
 * Improved compatibility with WordPress installations where the core files live in a subdirectory (for example WordPress hosted inside a `/wp/` folder alongside other applications). The admin dashboard now reliably talks to the plugin regardless of the site's URL structure.
 
@@ -294,6 +299,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.0.14 =
+Clearer post-setup messaging so you know what happens between connecting and going live. Safe upgrade; no configuration changes required.
 
 = 1.0.13 =
 Fixes a setup issue on WordPress sites where the core files live in a subdirectory. Safe upgrade; no configuration changes required.
