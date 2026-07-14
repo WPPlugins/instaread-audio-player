@@ -15,11 +15,31 @@
     margin-left: 0 !important;
 }
 
+/* Show the Instaread menu icon at its true color.
+ * WordPress core dims all admin-menu icons to opacity .6 (only full on hover/current),
+ * which fades our red logo. Force full opacity so the brand color always shows. */
+#adminmenu #toplevel_page_instaread .wp-menu-image img {
+    opacity: 1 !important;
+}
+
 /* Active state for Instaread menu - applies the margin left only when selected */
 #adminmenu #toplevel_page_instaread.current .wp-menu-image img,
 #adminmenu #toplevel_page_instaread.wp-has-current-submenu .wp-menu-image img,
 #adminmenu #toplevel_page_instaread.wp-menu-open .wp-menu-image img {
     margin-left: 12px !important;
+}
+
+/**
+ * Plugins list: keep the Instaread Audio Player row at its true color on hover.
+ * WordPress core darkens every row (.wp-list-table tr:hover) to #f6f7f7, which
+ * washes out our branded/active row. Override the hover background for our row
+ * only so users can still identify it at a glance.
+ */
+.wp-list-table.plugins tr[data-slug="instaread-audio-player"]:hover > td,
+.wp-list-table.plugins tr[data-slug="instaread-audio-player"]:hover > th,
+.wp-list-table.plugins tr[data-plugin*="instaread-audio-player"]:hover > td,
+.wp-list-table.plugins tr[data-plugin*="instaread-audio-player"]:hover > th {
+    background-color: #fff !important;
 }
 
 /* Metabox styles */

@@ -352,7 +352,7 @@ function instaread_enqueue_admin_styles() {
         'instaread-admin-style',
         INSTAREAD_PLUGIN_URL . 'assets/admin-style.css',
         [],
-        '1.0'
+        '1.1'
     );
 }
 

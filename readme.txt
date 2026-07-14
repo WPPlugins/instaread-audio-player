@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -220,6 +220,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.2 =
+* Admin: the Instaread menu icon and plugin row now display at full color for easier identification on the Plugins and admin menu screens.
+
 = 1.2.1 =
 * Refreshed the Instaread icon in the WordPress admin sidebar so it's easier to spot at a glance.
 * Safe upgrade. No configuration changes required; existing settings are preserved.
@@ -318,6 +321,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.2 =
+Minor admin interface polish. Safe upgrade; no configuration changes required and existing settings are preserved.
 
 = 1.2.1 =
 Refreshed Instaread sidebar icon in the WordPress admin. Safe upgrade; existing settings are preserved.
