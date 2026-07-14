@@ -16,7 +16,7 @@ function instaread_add_admin_menu() {
         'manage_options',
         'instaread',
         'instaread_render_admin_page',
-        INSTAREAD_PLUGIN_URL . 'assets/fav_grey.svg'
+        INSTAREAD_PLUGIN_URL . 'assets/instaread_fav_icon_red.svg'
     );
 
     // Override the auto-generated first submenu item
