@@ -1,5 +1,6 @@
 import { PlayerConfigurationProps } from "@/types";
 import { Link } from "react-router-dom";
+import { useState } from "react";
 import {
   Select,
   SelectContent,
@@ -22,6 +23,13 @@ export default function PlayerConfiguration({
 }: PlayerConfigurationProps) {
   // Fetch designs from API
   const { designs, loading } = useDesigns();
+
+  // Advanced settings toggle — hides less-common color / disclaimer / ads
+  // controls behind a switch so new admins aren't overwhelmed. Basic set
+  // stays visible: Player Design, Player Color, Player Label, Show
+  // "Powered by Instaread", Show audio player on posts, Show floating
+  // player.
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   return (
     <div className="bg-white border border-gray-200 rounded">
@@ -107,6 +115,141 @@ export default function PlayerConfiguration({
           </div>
         </div>
 
+        {/* Player Label — kept in basic set (customers change this often) */}
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
+          <div className="col-span-4">
+            <label htmlFor="playerLabelName" className="text-sm font-medium text-gray-900">
+              Player Label <span className="text-red-500">*</span>
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Display text on player
+            </p>
+          </div>
+          <div className="col-span-8">
+            <Input
+              id="playerLabelName"
+              name="playerLabelName"
+              type="text"
+              value={formData.playerLabelName}
+              onChange={onInputChange}
+              placeholder="Label Name"
+              disabled={readOnly}
+            />
+          </div>
+        </div>
+
+        {/* --- Visibility switches (basic) --- */}
+        {/* Attribution opt-in */}
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+          <div className="col-span-4">
+            <label className="text-sm font-medium text-gray-900">
+              Show "Powered by Instaread"
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Off by default. Turn this on if you want to display the Instaread credit on your published articles.
+            </p>
+          </div>
+          <div className="col-span-8 space-y-3">
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showAttribution"
+                checked={!!formData.showAttribution}
+                onCheckedChange={(checked) => {
+                  onInputChange({
+                    target: { name: "showAttribution", type: "checkbox", checked },
+                  } as any);
+                }}
+                disabled={readOnly}
+              />
+              <label htmlFor="showAttribution" className="text-sm text-gray-700 cursor-pointer">
+                Display "Powered by Instaread" on the player (opt-in)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+          <div className="col-span-4">
+            <label className="text-sm font-medium text-gray-900">
+              Show audio player on posts
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              On by default and automatically enabled once Instaread approves your site. Turn off any time to temporarily hide the player without uninstalling the plugin.
+            </p>
+          </div>
+          <div className="col-span-8 space-y-3">
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showAudioComingSoon"
+                checked={!!formData.showAudioComingSoon}
+                onCheckedChange={(checked) => {
+                  onInputChange({
+                    target: { name: "showAudioComingSoon", type: "checkbox", checked },
+                  } as any);
+                }}
+                disabled={readOnly}
+              />
+              <label htmlFor="showAudioComingSoon" className="text-sm text-gray-700 cursor-pointer">
+                Show audio player on posts
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+          <div className="col-span-4">
+            <label className="text-sm font-medium text-gray-900">
+              Show floating player
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              On by default. Displays a floating audio player while readers scroll through the article.
+            </p>
+          </div>
+          <div className="col-span-8 space-y-3">
+            <div className="flex items-center space-x-3">
+              <Switch
+                id="showFloatingPlayer"
+                checked={!!formData.showFloatingPlayer}
+                onCheckedChange={(checked) => {
+                  onInputChange({
+                    target: { name: "showFloatingPlayer", type: "checkbox", checked },
+                  } as any);
+                }}
+                disabled={readOnly}
+              />
+              <label htmlFor="showFloatingPlayer" className="text-sm text-gray-700 cursor-pointer">
+                Show a floating mini-player that stays visible as readers scroll.
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* --- Advanced settings expander ---
+            Text-link style, not a config row. Everything below (color,
+            waveform, ads, disclaimer) collapses under this so new admins
+            aren't overwhelmed. Chevron flips based on state. */}
+        <div className="px-6 py-4 bg-gray-50/60 border-t border-b border-gray-100">
+          <button
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            disabled={readOnly}
+            className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <span
+              className={`inline-block transition-transform duration-150 ${showAdvanced ? "rotate-90" : ""}`}
+              aria-hidden="true"
+            >
+              ▸
+            </span>
+            {showAdvanced ? "Hide advanced settings" : "Show advanced settings"}
+            <span className="text-xs text-gray-500 font-normal">
+              (color, waveform, ads, disclaimer)
+            </span>
+          </button>
+        </div>
+
+        {showAdvanced && <>
+
         {/* Play button hover color (rollover) - all designs */}
         <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
           <div className="col-span-4">
@@ -188,29 +331,6 @@ export default function PlayerConfiguration({
                 disabled={readOnly}
               />
             </div>
-          </div>
-        </div>
-
-        {/* Player Label */}
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
-          <div className="col-span-4">
-            <label htmlFor="playerLabelName" className="text-sm font-medium text-gray-900">
-              Player Label <span className="text-red-500">*</span>
-            </label>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Display text on player
-            </p>
-          </div>
-          <div className="col-span-8">
-            <Input
-              id="playerLabelName"
-              name="playerLabelName"
-              type="text"
-              value={formData.playerLabelName}
-              onChange={onInputChange}
-              placeholder="Label Name"
-              disabled={readOnly}
-            />
           </div>
         </div>
 
@@ -501,7 +621,7 @@ export default function PlayerConfiguration({
                   maxLength={100}
                 />
 
-                <div className="flex flex-col space-y-2">
+                <div className="flex flex-col space-y-2 pt-2 border-t border-gray-100 mt-2">
                   <label htmlFor="disclaimerTextColor" className="text-xs font-medium text-gray-700">
                     Disclaimer text color
                   </label>
@@ -530,90 +650,7 @@ export default function PlayerConfiguration({
           </div>
         </div>
 
-        {/* Attribution opt-in */}
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
-          <div className="col-span-4">
-            <label className="text-sm font-medium text-gray-900">
-              Show "Powered by Instaread"
-            </label>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Off by default. Turn this on only if you want to display the Instaread credit on your published articles.
-            </p>
-          </div>
-          <div className="col-span-8 space-y-3">
-            <div className="flex items-center space-x-3">
-              <Switch
-                id="showAttribution"
-                checked={!!formData.showAttribution}
-                onCheckedChange={(checked) => {
-                  onInputChange({
-                    target: { name: "showAttribution", type: "checkbox", checked },
-                  } as any);
-                }}
-                disabled={readOnly}
-              />
-              <label htmlFor="showAttribution" className="text-sm text-gray-700 cursor-pointer">
-                Display "Powered by Instaread" on the player (opt-in)
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
-          <div className="col-span-4">
-            <label className="text-sm font-medium text-gray-900">
-              Show audio player on posts
-            </label>
-            <p className="text-xs text-gray-500 mt-0.5">
-              On by default and automatically enabled once Instaread approves your site. Turn off any time to temporarily hide the player without uninstalling the plugin.
-            </p>
-          </div>
-          <div className="col-span-8 space-y-3">
-            <div className="flex items-center space-x-3">
-              <Switch
-                id="showAudioComingSoon"
-                checked={!!formData.showAudioComingSoon}
-                onCheckedChange={(checked) => {
-                  onInputChange({
-                    target: { name: "showAudioComingSoon", type: "checkbox", checked },
-                  } as any);
-                }}
-                disabled={readOnly}
-              />
-              <label htmlFor="showAudioComingSoon" className="text-sm text-gray-700 cursor-pointer">
-                Show audio player on posts
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
-          <div className="col-span-4">
-            <label className="text-sm font-medium text-gray-900">
-              Show floating player
-            </label>
-            <p className="text-xs text-gray-500 mt-0.5">
-              On by default. Displays a floating audio player while readers scroll through the article.
-            </p>
-          </div>
-          <div className="col-span-8 space-y-3">
-            <div className="flex items-center space-x-3">
-              <Switch
-                id="showFloatingPlayer"
-                checked={!!formData.showFloatingPlayer}
-                onCheckedChange={(checked) => {
-                  onInputChange({
-                    target: { name: "showFloatingPlayer", type: "checkbox", checked },
-                  } as any);
-                }}
-                disabled={readOnly}
-              />
-              <label htmlFor="showFloatingPlayer" className="text-sm text-gray-700 cursor-pointer">
-                Show a floating mini-player that stays visible as readers scroll.
-              </label>
-            </div>
-          </div>
-        </div>
+        </>}
 
         {/* Preview */}
         <div className="px-6 py-6 bg-gray-50">

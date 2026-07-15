@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -71,65 +71,6 @@ The plugin is provided at no cost to publishers. Instaread's revenue comes from 
 * WordPress 5.0 or higher
 * PHP 7.0 or higher
 * An active internet connection (audio is generated via Instaread's cloud service)
-
-== Configuration Guide ==
-
-= Admin Dashboard =
-
-After activation, the **Instaread** menu appears in the WordPress admin sidebar. All settings are managed through a locally-rendered admin interface — no iframes, no external page loads in the admin.
-
-= Step 1 — Register Your Site =
-
-Fill in:
-* **Website Name** — your publication name
-* **Homepage URL** — your site's root URL (e.g. https://example.com)
-* **Email Address** — for account notifications
-
-= Step 2 — Choose a Voice =
-
-* Browse the voice library and click the play button to preview any voice
-* Select one or more voices — the system will alternate between them
-* Browse the available voices and choose the ones that best fit your publication
-
-= Step 3 — Configure the Player =
-
-* **Player Design**: Choose from Acoustic Player (waveform visualizer), Compact Acoustic, or Compact
-* **Player Color**: Set the primary accent color to match your branding
-* **Player Label**: Defaults to "Listen to this article" — customize as needed
-* **Waveform Colors**, **Timestamps Color**, and **Advertisement Text** are available depending on design
-* A live preview updates instantly as you change settings — no need to save first
-
-= Step 4 — Set Player Position =
-
-* **Default Position** (recommended): Player is injected above `.entry-content` automatically
-* **Custom Position**: Enter a CSS selector (e.g. `.article-body`) and choose above or below
-
-= Step 5 — Submit for Approval =
-
-Click **Submit for Approval**. You will be taken to a confirmation screen that shows:
-* Your submission status (pending → accepted)
-* The **ads.txt content** you must add to your domain
-
-= Step 6 — Add ads.txt =
-
-Instaread requires ads.txt entries to serve audio ads. Add the provided lines to your domain's `/ads.txt` file. You can:
-* Edit the file manually at `https://yourdomain.com/ads.txt`
-* Use the free **Ads.txt Manager** WordPress plugin (recommended)
-
-The confirmation screen shows a live verification indicator — green when detected correctly.
-
-= Step 7 — Approval and Go-Live =
-
-Once Instaread verifies your ads.txt and approves your site, audio generation begins automatically. New posts are converted within minutes of publishing. Your full archive is also converted at no additional cost.
-
-Approval typically happens within a few hours of submission. After approval, additional settings pages unlock in the admin sidebar:
-* **Voice Selection** — change or add voices
-* **Audio Player** — update player design and colors
-* **Position** — change player placement
-* **Manage Posts** — include/exclude posts by date or category
-* **Pronunciation** — add custom pronunciations for brand names or proper nouns
-* **Ads** — view and copy your ads.txt configuration
-* **Analytics** — view listener metrics (plays, duration, geography)
 
 == Frequently Asked Questions ==
 
@@ -219,6 +160,11 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.2.3 =
+* Player Configuration now shows just the essentials by default — Player Design, Player Color, Player Label, Show "Powered by Instaread", Show audio player on posts, Show floating player. Waveform colors, timestamps color, ad text/colors, and the disclaimer settings collapse under a new "Advanced settings" toggle so first-time admins aren't overwhelmed.
+* Readme cleanup: removed the "Configuration Guide" section since the Installation section already walks through the same steps.
+* Minor spacing fix on the Disclaimer text color picker.
 
 = 1.2.2 =
 * Admin: the Instaread menu icon and plugin row now display at full color for easier identification on the Plugins and admin menu screens.
@@ -321,6 +267,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.3 =
+Simplified Player Configuration screen — advanced color/waveform/disclaimer options now hidden behind a toggle. Safe upgrade; every existing setting is preserved.
 
 = 1.2.2 =
 Minor admin interface polish. Safe upgrade; no configuration changes required and existing settings are preserved.

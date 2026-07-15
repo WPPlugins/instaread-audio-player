@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instaread Audio Player — Text-to-Speech & Article-to-Audio
  * Description: Adds the Instaread AI-powered audio player to your posts, letting readers listen to your articles in natural-sounding voices.
- * Version:     1.2.2
+ * Version:     1.2.3
  * Author:      Instaread
  * Author URI:  https://instaread.co
  * License:     GPLv2 or later
@@ -24,7 +24,7 @@ define('INSTAREAD_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Mirror of the Version: header above. Read by the upgrade-detection logic in
 // includes/optimizer-compat.php so we don't have to parse the file header on
 // every request (get_plugin_data is expensive).
-define('INSTAREAD_PLUGIN_VERSION', '1.2.0');
+define('INSTAREAD_PLUGIN_VERSION', '1.2.2');
 
 // Load dashboard UI only in WordPress admin
 if (is_admin()) {
@@ -84,6 +84,18 @@ function instaread_on_activate() {
 }
 
 /**
+ * True when this install is our internal QA sandbox (wp-test.instaread.co).
+ * Used to suppress internal-team activation/deactivation notifications from
+ * a site we activate/deactivate constantly during plugin development — the
+ * emails would drown out real customer signals. Match is a simple hostname
+ * substring so any wp-test.instaread.co path works.
+ */
+function instaread_is_internal_test_site() {
+    $home = strtolower((string) home_url());
+    return strpos($home, 'wp-test.instaread.co') !== false;
+}
+
+/**
  * Fire a one-shot POST to Studio's /v1/wordpress/plugin-activated so the
  * internal team gets an email about a new plugin activation. Guarded by a
  * 24h WP option so repeated activate hooks (deactivate → activate cycles,
@@ -91,6 +103,9 @@ function instaread_on_activate() {
  * ping our servers or spam the recipient list.
  */
 function instaread_notify_plugin_activation() {
+    if (instaread_is_internal_test_site()) {
+        return; // no team notifications from our QA sandbox
+    }
     $last_sent = (int) get_option('instaread_last_activation_notified', 0);
     if ($last_sent && (time() - $last_sent) < 86400) {
         return;
@@ -140,6 +155,9 @@ function instaread_on_deactivate() {
  * deactivation email again.
  */
 function instaread_send_deactivation_signal() {
+    if (instaread_is_internal_test_site()) {
+        return; // no team notifications from our QA sandbox
+    }
     $settings    = get_option('instaread_player_settings', []);
     $publication = $settings['publication'] ?? '';
 
