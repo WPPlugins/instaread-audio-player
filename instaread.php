@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instaread Audio Player — Text-to-Speech & Article-to-Audio
  * Description: Adds the Instaread AI-powered audio player to your posts, letting readers listen to your articles in natural-sounding voices.
- * Version:     1.2.3
+ * Version:     1.2.4
  * Author:      Instaread
  * Author URI:  https://instaread.co
  * License:     GPLv2 or later
@@ -24,7 +24,7 @@ define('INSTAREAD_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Mirror of the Version: header above. Read by the upgrade-detection logic in
 // includes/optimizer-compat.php so we don't have to parse the file header on
 // every request (get_plugin_data is expensive).
-define('INSTAREAD_PLUGIN_VERSION', '1.2.2');
+define('INSTAREAD_PLUGIN_VERSION', '1.2.3');
 
 // Load dashboard UI only in WordPress admin
 if (is_admin()) {
@@ -37,6 +37,7 @@ require_once INSTAREAD_PLUGIN_PATH . 'wordpress-api/bootstrap.php';
 
 // Load utilities, sync logic, and player injector (frontend)
 require_once INSTAREAD_PLUGIN_PATH . 'includes/utils.php';
+require_once INSTAREAD_PLUGIN_PATH . 'includes/cache-helpers.php';
 require_once INSTAREAD_PLUGIN_PATH . 'includes/sync-logic.php';
 require_once INSTAREAD_PLUGIN_PATH . 'includes/player-injector.php';
 

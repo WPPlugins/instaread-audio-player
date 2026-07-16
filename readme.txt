@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,10 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.4 =
+* Config changes now reflect on your site within seconds instead of hours. When you edit player position, color, or any other setting from the Instaread dashboard (or your own WordPress admin), the plugin automatically clears your page cache — WP Rocket, LiteSpeed, W3 Total Cache, WP Super Cache, NitroPack, and SiteGround Optimizer are all supported.
+* Partial admin saves no longer overwrite unrelated settings. If you save a single change (e.g. just the player label), other fields you didn't touch — colors, waveform, disclaimer, voice selection — are preserved exactly as they were.
+
 = 1.2.3 =
 * Player Configuration now shows just the essentials by default — Player Design, Player Color, Player Label, Show "Powered by Instaread", Show audio player on posts, Show floating player. Waveform colors, timestamps color, ad text/colors, and the disclaimer settings collapse under a new "Advanced settings" toggle so first-time admins aren't overwhelmed.
 * Readme cleanup: removed the "Configuration Guide" section since the Installation section already walks through the same steps.
@@ -267,6 +271,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.4 =
+Config changes now clear popular page caches (WP Rocket, LiteSpeed, W3TC, WP Super Cache, NitroPack, SiteGround) automatically so visitors see updates in seconds. Partial admin saves also stop overwriting unrelated fields. Safe upgrade; existing settings are preserved.
 
 = 1.2.3 =
 Simplified Player Configuration screen — advanced color/waveform/disclaimer options now hidden behind a toggle. Safe upgrade; every existing setting is preserved.

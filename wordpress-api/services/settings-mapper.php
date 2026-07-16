@@ -12,15 +12,39 @@ class Instaread_Settings_Mapper {
     /**
      * Transform React form data to plugin settings format.
      *
-     * @param array $form_data React form data
+     * @param array $form_data React form data (may be partial — only the
+     *                        fields the admin actually changed).
+     * @param array $existing Existing settings from wp_options
+     *                        (INSTAREAD_OPTION_SETTINGS). Pass this so fields
+     *                        absent from $form_data preserve their stored
+     *                        value instead of falling back to hardcoded
+     *                        defaults. Empty array = first-time setup, defaults
+     *                        apply as before.
      * @return array Plugin settings
      */
-    public static function form_data_to_settings($form_data) {
-        $website_name = $form_data['websiteName'] ?? get_bloginfo('name');
-        $player_design = $form_data['playerDesign'] ?? 'audio_centric';
-        $player_colour = $form_data['playerColour'] ?? '#9266D8';
-        $player_position = $form_data['playerPosition'] ?? ['useDefault' => true];
-        $manage_posts = $form_data['managePosts'] ?? ['option' => 'enable_all'];
+    public static function form_data_to_settings($form_data, $existing = []) {
+        // Pluck helper: form_data value (React key) → existing snake_case
+        // value → hardcoded default. Keeps the "?? default" grammar readable
+        // while adding a preserve-existing layer between the two.
+        $pluck = function ($react_key, $existing_key, $default) use ($form_data, $existing) {
+            if (array_key_exists($react_key, $form_data)) {
+                return $form_data[$react_key];
+            }
+            if (array_key_exists($existing_key, $existing)) {
+                return $existing[$existing_key];
+            }
+            return $default;
+        };
+
+        $website_name = $pluck('websiteName', 'website_name', get_bloginfo('name'));
+        $player_design = $pluck('playerDesign', 'player_type', 'audio_centric');
+        $player_colour = $pluck('playerColour', 'color', '#9266D8');
+        // player_position + manage_posts are nested — we reconstruct them
+        // from either the incoming payload OR the stored player_position /
+        // manage_posts / injection_rules trio below, so preserve raw here
+        // and let the section-level logic handle merging.
+        $player_position = $form_data['playerPosition'] ?? null;
+        $manage_posts = $form_data['managePosts'] ?? ($existing['manage_posts'] ?? ['option' => 'enable_all']);
         
         // Support both new flat 'voices' array and legacy 'selectedVoices' format
         $voices_flat = $form_data['voices'] ?? null;
@@ -92,23 +116,34 @@ class Instaread_Settings_Mapper {
             }
         }
 
-        $target_selector = '.entry-content';
-        $insert_position = 'prepend';
-        $use_custom_position = false;
+        // Preserve stored position if the payload didn't include one.
+        // Stored shape is snake_case: use_custom_position + injection_rules
+        // (a list). Cast to the target trio so the downstream code stays
+        // uniform.
+        if ($player_position === null) {
+            $stored_rule = $existing['injection_rules'][0] ?? [];
+            $use_custom_position = (bool) ($existing['use_custom_position'] ?? false);
+            $target_selector = $stored_rule['target_selector'] ?? '.entry-content';
+            $insert_position = $stored_rule['insert_position'] ?? 'prepend';
+        } else {
+            $target_selector = '.entry-content';
+            $insert_position = 'prepend';
+            $use_custom_position = false;
 
-        $use_default = $player_position['useDefault'] ?? true;
-        if ($use_default === false || $use_default === 'false' || $use_default === 0) {
-            $use_custom_position = true;
-            if (!empty($player_position['customElement'])) {
-                $target_selector = sanitize_text_field($player_position['customElement']);
+            $use_default = $player_position['useDefault'] ?? true;
+            if ($use_default === false || $use_default === 'false' || $use_default === 0) {
+                $use_custom_position = true;
+                if (!empty($player_position['customElement'])) {
+                    $target_selector = sanitize_text_field($player_position['customElement']);
+                }
+                $position_map = [
+                    'above' => 'before_element',
+                    'below' => 'after_element',
+                    'inside' => 'inside_first_child',
+                ];
+                $react_position = $player_position['position'] ?? 'above';
+                $insert_position = $position_map[$react_position] ?? 'before_element';
             }
-            $position_map = [
-                'above' => 'before_element',
-                'below' => 'after_element',
-                'inside' => 'inside_first_child',
-            ];
-            $react_position = $player_position['position'] ?? 'above';
-            $insert_position = $position_map[$react_position] ?? 'before_element';
         }
 
         $exclude_slugs = [];
@@ -147,34 +182,46 @@ class Instaread_Settings_Mapper {
             $manage_posts_settings['includeUrls'] = array_map('esc_url_raw', $manage_posts['includeUrls']);
         }
 
+        // If voicesFlat/selectedVoices were BOTH absent from the payload,
+        // preserve whatever voice list was already stored. The empty
+        // fallback ['male'=>[], 'female'=>[]] above would nuke the customer's
+        // saved voice selection on any partial save otherwise.
+        if ($voices_flat === null && $selected_voices_legacy === null) {
+            $selected_voices_result = $existing['selected_voices'] ?? $selected_voices_result;
+            $voices_raw = $existing['voices'] ?? $voices_raw;
+        }
+
         return [
             'configured' => true,
-            'publication' => instaread_extract_domain($form_data['websiteUrl'] ?? ''),
+            'publication' => instaread_extract_domain(
+                $pluck('websiteUrl', 'website_url', '')
+            ),
             'website_name' => sanitize_text_field($website_name),
-            'website_url' => esc_url_raw($form_data['websiteUrl'] ?? ''),
-            'email' => sanitize_email($form_data['emailAddress'] ?? ''),
+            'website_url' => esc_url_raw($pluck('websiteUrl', 'website_url', '')),
+            'email' => sanitize_email($pluck('emailAddress', 'email', '')),
             'voices' => $voices_raw,
+            'selected_voices' => $selected_voices_result,
             'player_type' => sanitize_text_field($player_design),
-            'appearance' => sanitize_text_field($form_data['appearance'] ?? 'Light'),
-            'player_theme' => sanitize_text_field($form_data['playerTheme'] ?? 'Classic'),
-            'color' => sanitize_hex_color($player_colour) ?: '#9266D8',
-            'play_button_hover_color' => sanitize_hex_color($form_data['playButtonHoverColor'] ?? '#000000'),
-            'player_background_color' => sanitize_hex_color($form_data['playerBackgroundColor'] ?? '#FFFFFF'),
-            'player_label_color' => sanitize_hex_color($form_data['playerLabelColor'] ?? '#000000'),
-            'advertisement_text_color' => sanitize_hex_color($form_data['advertisementTextColor'] ?? '#000000'),
-            'waveform_played_color' => sanitize_hex_color($form_data['waveformPlayedColor'] ?? '#000000'),
-            'waveform_unplayed_color' => sanitize_hex_color($form_data['waveformUnplayedColor'] ?? '#6B7280'),
-            'timestamps_color' => sanitize_hex_color($form_data['timestampsColor'] ?? '#000000'),
-            'display_ads' => isset($form_data['displayAds']) ? (bool) $form_data['displayAds'] : true,
-            'voice_ads' => isset($form_data['voiceAds']) ? (bool) $form_data['voiceAds'] : true,
-            'player_label' => sanitize_text_field($form_data['playerLabelName'] ?? 'Listen to this article'),
-            'disclaimer_enabled' => (bool) ($form_data['disclaimerEnabled'] ?? false),
-            'disclaimer_text' => sanitize_text_field($form_data['disclaimerText'] ?? ''),
-            'disclaimer_text_color' => sanitize_hex_color($form_data['disclaimerTextColor'] ?? '#6B7280'),
-            'show_attribution' => (bool) ($form_data['showAttribution'] ?? false),
-            'show_audio_coming_soon' => (bool) ($form_data['showAudioComingSoon'] ?? true),
-            'show_floating_player' => (bool) ($form_data['showFloatingPlayer'] ?? true),
-            'waveform_auto_derived' => (bool) ($form_data['waveformAutoDerived'] ?? true),
+            'appearance' => sanitize_text_field($pluck('appearance', 'appearance', 'Light')),
+            'player_theme' => sanitize_text_field($pluck('playerTheme', 'player_theme', 'Classic')),
+            'color' => sanitize_hex_color($player_colour) ?: ($existing['color'] ?? '#9266D8'),
+            'play_button_hover_color' => sanitize_hex_color($pluck('playButtonHoverColor', 'play_button_hover_color', '#000000')) ?: ($existing['play_button_hover_color'] ?? '#000000'),
+            'player_background_color' => sanitize_hex_color($pluck('playerBackgroundColor', 'player_background_color', '#FFFFFF')) ?: ($existing['player_background_color'] ?? '#FFFFFF'),
+            'player_label_color' => sanitize_hex_color($pluck('playerLabelColor', 'player_label_color', '#000000')) ?: ($existing['player_label_color'] ?? '#000000'),
+            'advertisement_text_color' => sanitize_hex_color($pluck('advertisementTextColor', 'advertisement_text_color', '#000000')) ?: ($existing['advertisement_text_color'] ?? '#000000'),
+            'waveform_played_color' => sanitize_hex_color($pluck('waveformPlayedColor', 'waveform_played_color', '#000000')) ?: ($existing['waveform_played_color'] ?? '#000000'),
+            'waveform_unplayed_color' => sanitize_hex_color($pluck('waveformUnplayedColor', 'waveform_unplayed_color', '#6B7280')) ?: ($existing['waveform_unplayed_color'] ?? '#6B7280'),
+            'timestamps_color' => sanitize_hex_color($pluck('timestampsColor', 'timestamps_color', '#000000')) ?: ($existing['timestamps_color'] ?? '#000000'),
+            'display_ads' => (bool) $pluck('displayAds', 'display_ads', true),
+            'voice_ads' => (bool) $pluck('voiceAds', 'voice_ads', true),
+            'player_label' => sanitize_text_field($pluck('playerLabelName', 'player_label', 'Listen to this article')),
+            'disclaimer_enabled' => (bool) $pluck('disclaimerEnabled', 'disclaimer_enabled', false),
+            'disclaimer_text' => sanitize_text_field($pluck('disclaimerText', 'disclaimer_text', '')),
+            'disclaimer_text_color' => sanitize_hex_color($pluck('disclaimerTextColor', 'disclaimer_text_color', '#6B7280')) ?: ($existing['disclaimer_text_color'] ?? '#6B7280'),
+            'show_attribution' => (bool) $pluck('showAttribution', 'show_attribution', false),
+            'show_audio_coming_soon' => (bool) $pluck('showAudioComingSoon', 'show_audio_coming_soon', true),
+            'show_floating_player' => (bool) $pluck('showFloatingPlayer', 'show_floating_player', true),
+            'waveform_auto_derived' => (bool) $pluck('waveformAutoDerived', 'waveform_auto_derived', true),
             'injection_context' => 'singular',
             'use_custom_position' => $use_custom_position,
             'injection_rules' => [
@@ -184,9 +231,9 @@ class Instaread_Settings_Mapper {
                     'exclude_slugs' => $exclude_slugs,
                 ],
             ],
-            'slot_css' => 'min-height:144px;',
-            'is_playlist' => false,
-            'playlist_height' => '80vh',
+            'slot_css' => $existing['slot_css'] ?? 'min-height:144px;',
+            'is_playlist' => $existing['is_playlist'] ?? false,
+            'playlist_height' => $existing['playlist_height'] ?? '80vh',
             'manage_posts' => $manage_posts_settings,
         ];
     }

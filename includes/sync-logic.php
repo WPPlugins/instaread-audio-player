@@ -302,6 +302,14 @@ class InstareadSync {
             error_log('[Instaread] First-time partner approval detected — enabled show_audio_coming_soon.');
         }
 
+        // Detect whether the incoming config differs from what we already
+        // have stored. We compare BEFORE update_option (which returns false
+        // for "unchanged" AND for "write failed" — indistinguishable) so we
+        // only flush the page cache when a real change occurred. Without
+        // this guard, every hourly cron tick would blow the cache and hurt
+        // TTFB on sites where nothing actually changed upstream.
+        $config_changed = ($new_settings !== $settings);
+
         // Save back
         $saved = update_option('instaread_player_settings', $new_settings);
 
@@ -310,6 +318,23 @@ class InstareadSync {
         update_option('instaread_status', $new_status);
         update_option('instaread_plugin_status', $partner_data['pluginStatus'] ?? 'activated');
         update_option('instaread_is_wordpress', $partner_data['isWordpress'] ?? true);
+
+        // Flush every known page-cache layer only when the config actually
+        // changed. Without this, a Studio-side edit (e.g. player_position:
+        // .entry-content → .entry-summary) would be stored in wp_options
+        // instantly but visitors would keep getting the OLD HTML from WP
+        // Rocket / LiteSpeed / etc. until their TTL expired — often hours.
+        // With this, the next request regenerates the cache from the fresh
+        // config in the same tick.
+        if ($config_changed && function_exists('instaread_flush_page_cache')) {
+            $flush = instaread_flush_page_cache();
+            $flushed_layers = array_keys(array_filter($flush, function ($v) {
+                return $v === 'flushed';
+            }));
+            if (!empty($flushed_layers)) {
+                error_log('[Instaread] Config changed — flushed page-cache layers: ' . implode(', ', $flushed_layers));
+            }
+        }
         
         // Clean up the returned settings for the frontend (remove legacy/redundant fields)
         $ui_settings = $new_settings;
