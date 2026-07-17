@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.5
+Stable tag: 1.2.6
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.6 =
+* Your dashboard now shows the current server-side value for the "Show floating player" toggle, the player background color, and the site slug. Previously these three could stay out of sync with the Instaread admin's settings until you toggled them yourself, and clicking Save could overwrite server-side changes made on your behalf.
+
 = 1.2.5 =
 * Your dashboard now reflects the current server-side configuration the moment you open it, so the settings you see always match what Instaread is serving. Previously, if an Instaread admin toggled a setting on your behalf, your dashboard could keep showing a stale value until your browser reloaded and clicking Save would overwrite the admin's change.
 * Includes a matching backend fix that preserves fields your dashboard didn't touch. When you save one setting, unrelated fields (ads.txt content, voice rules, whitelist domains, etc.) now stay exactly as they were — even if the save only carried a subset of your configuration.
@@ -275,6 +278,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.6 =
+Additional dashboard fields (floating-player toggle, player background color, publication slug) now stay in sync with the current server-side configuration. Safe upgrade; existing settings are preserved.
 
 = 1.2.5 =
 Dashboard now shows the current server-side configuration on open so what you see always matches what's live, and saves no longer overwrite fields your form didn't include. Safe upgrade; existing settings are preserved.

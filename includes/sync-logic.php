@@ -217,7 +217,11 @@ class InstareadSync {
         }
         
         // --- MAP TO LOCAL FORMAT ---
-        // Core identity fields from thirdparty table
+        // Core identity fields from thirdparty table. `publication` is the
+        // slug the plugin uses as the partner key against Studio; keeping
+        // it in sync with the server's canonical `provider` value stops
+        // drift when Studio renames a partner (e.g. staging → live cutover).
+        $new_settings['publication'] = $partner_data['provider'] ?? ($settings['publication'] ?? '');
         $new_settings['website_name'] = $partner_data['websiteName'] ?? ($partner_data['provider'] ?? ($settings['website_name'] ?? ''));
         $new_settings['website_url'] = $partner_data['providerDomain'] ?? ($settings['website_url'] ?? '');
         $new_settings['email'] = $partner_data['email'] ?? ($settings['email'] ?? '');
@@ -228,6 +232,7 @@ class InstareadSync {
         
         // Color Mapping
         $new_settings['color'] = $colors['primary'] ?? ($colors['primary_background'] ?? ($settings['color'] ?? '#9266D8'));
+        $new_settings['player_background_color'] = $colors['background_color'] ?? ($settings['player_background_color'] ?? '#FFFFFF');
         $new_settings['play_button_hover_color'] = $layout_config['rollover_effect'] ?? ($colors['rollover_effect'] ?? ($settings['play_button_hover_color'] ?? '#000000'));
         $new_settings['player_label_color'] = $colors['player_label_color'] ?? ($settings['player_label_color'] ?? '#000000');
         $new_settings['waveform_played_color'] = $colors['initial_waveform_color'] ?? ($settings['waveform_played_color'] ?? '#000000');
@@ -239,6 +244,23 @@ class InstareadSync {
         // Ad Toggles
         $new_settings['display_ads'] = isset($partner_data['adsEnabled']) ? (bool)$partner_data['adsEnabled'] : ($settings['display_ads'] ?? true);
         $new_settings['voice_ads'] = isset($partner_data['isAudioAdsEnabled']) ? (bool)$partner_data['isAudioAdsEnabled'] : ($settings['voice_ads'] ?? true);
+
+        // Floating player toggle: pulled from the SERVER side of truth
+        // (thirdparty.player_layout_config.is_floating_player_enabled). When
+        // an Instaread admin flips this off via the audio-processor, we want
+        // it to flow into the customer's dashboard on the next sync — instead
+        // of the plugin holding a stale `true` and re-clobbering the admin's
+        // change on the next customer save. Falls back to the locally-stored
+        // value when the server payload doesn't carry the key at all.
+        if (isset($layout_config['is_floating_player_enabled'])) {
+            $new_settings['show_floating_player'] = self::parse_bool(
+                $layout_config['is_floating_player_enabled']
+            );
+        } else {
+            $new_settings['show_floating_player'] = self::parse_bool(
+                $settings['show_floating_player'] ?? true
+            );
+        }
 
         $new_settings['player_label'] = $layout_config['label_name'] ?? ($layout_config['player_label'] ?? ($layout_config['playerLabel'] ?? ($settings['player_label'] ?? 'Listen to this article')));
         $new_settings['disclaimer_enabled'] = self::parse_bool(
