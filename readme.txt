@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,10 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.5 =
+* Your dashboard now reflects the current server-side configuration the moment you open it, so the settings you see always match what Instaread is serving. Previously, if an Instaread admin toggled a setting on your behalf, your dashboard could keep showing a stale value until your browser reloaded and clicking Save would overwrite the admin's change.
+* Includes a matching backend fix that preserves fields your dashboard didn't touch. When you save one setting, unrelated fields (ads.txt content, voice rules, whitelist domains, etc.) now stay exactly as they were — even if the save only carried a subset of your configuration.
+
 = 1.2.4 =
 * Config changes now reflect on your site within seconds instead of hours. When you edit player position, color, or any other setting from the Instaread dashboard (or your own WordPress admin), the plugin automatically clears your page cache — WP Rocket, LiteSpeed, W3 Total Cache, WP Super Cache, NitroPack, and SiteGround Optimizer are all supported.
 * Partial admin saves no longer overwrite unrelated settings. If you save a single change (e.g. just the player label), other fields you didn't touch — colors, waveform, disclaimer, voice selection — are preserved exactly as they were.
@@ -271,6 +275,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.5 =
+Dashboard now shows the current server-side configuration on open so what you see always matches what's live, and saves no longer overwrite fields your form didn't include. Safe upgrade; existing settings are preserved.
 
 = 1.2.4 =
 Config changes now clear popular page caches (WP Rocket, LiteSpeed, W3TC, WP Super Cache, NitroPack, SiteGround) automatically so visitors see updates in seconds. Partial admin saves also stop overwriting unrelated fields. Safe upgrade; existing settings are preserved.

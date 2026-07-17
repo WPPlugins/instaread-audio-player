@@ -12,6 +12,32 @@ require_once dirname(__DIR__) . '/services/settings-mapper.php';
 class Instaread_Settings_Handler {
 
     public static function get_settings() {
+        // Refresh from Studio before rendering, so the admin dashboard always
+        // shows what the SERVER thinks the current config is — not whatever
+        // the plugin's local wp_options happens to hold. Without this, an
+        // Instaread admin can flip is_floating_player_enabled to false on
+        // Studio side, but the customer's dashboard keeps rendering the
+        // stale local value (true) and their next Save PATCH clobbers the
+        // admin's change with the stale local snapshot. Best-effort: any
+        // error / timeout / network hiccup silently falls through to the
+        // existing local option below.
+        //
+        // Rate-limited to once every 30s per admin session via a transient
+        // so opening the settings page repeatedly doesn't hammer Studio.
+        if (
+            get_option(INSTAREAD_OPTION_CONFIGURED, false) &&
+            !get_transient('instaread_settings_refresh_lock') &&
+            class_exists('InstareadSync') &&
+            method_exists('InstareadSync', 'sync_with_remote')
+        ) {
+            try {
+                set_transient('instaread_settings_refresh_lock', 1, 30);
+                InstareadSync::sync_with_remote();
+            } catch (\Throwable $e) {
+                error_log('[Instaread] get_settings pre-refresh failed: ' . $e->getMessage());
+            }
+        }
+
         $settings = get_option(INSTAREAD_OPTION_SETTINGS, []);
         $configured = get_option(INSTAREAD_OPTION_CONFIGURED, false);
         $form_data = Instaread_Settings_Mapper::settings_to_form_data($settings);
