@@ -15,10 +15,23 @@ export interface Design {
 
 /** Mock designs matching DB table audio_player_designs - use until backend designs endpoint is wired */
 export const MOCK_DESIGNS: Design[] = [
+    // 2026-07-28: compact_player is now the waveform-based V2 layout;
+    // the legacy range-input seekbar variant has been retired.
     { id: 1, name: "Compact Player", slug: "compact_player" },
     { id: 2, name: "Acoustic Player", slug: "acoustic_player" },
     { id: 3, name: "Compact Acoustic Player", slug: "compact_acoustic_player" },
 ];
+
+/**
+ * Slugs that must appear in the design picker EVEN IF the backend API
+ * doesn't return them yet. Use this for design variants that are already
+ * built + previewable in the React app but not yet inserted into the
+ * audio_player_designs DB table. Once the DB row lands, the API will
+ * return the design naturally and the fallback merge becomes a no-op.
+ *
+ * REMOVE the slug from this list as soon as the DB row is added.
+ */
+const PREVIEW_ONLY_SLUGS = new Set<string>();
 
 export function getMockDesigns(): Design[] {
     return [...MOCK_DESIGNS];
@@ -33,6 +46,22 @@ interface ApiResponse<T> {
     success: boolean;
     data: T;
     timestamp: string;
+}
+
+/**
+ * Merge PREVIEW_ONLY_SLUGS into an API-returned design list so preview-only
+ * designs (built in the React app, not yet in the DB) still show up in the
+ * picker. API is authoritative for anything it returns; PREVIEW_ONLY entries
+ * are appended only if the API list doesn't already contain that slug. Once
+ * the DB row lands and the API returns it, the merge is a no-op — nothing
+ * else in the app changes.
+ */
+function mergePreviewOnlyDesigns(fromApi: Design[]): Design[] {
+    const apiSlugs = new Set(fromApi.map(d => d.slug));
+    const extras = MOCK_DESIGNS.filter(
+        d => PREVIEW_ONLY_SLUGS.has(d.slug) && !apiSlugs.has(d.slug),
+    );
+    return extras.length ? [...fromApi, ...extras] : fromApi;
 }
 
 /**
@@ -58,7 +87,7 @@ export async function fetchDesigns(): Promise<Design[]> {
             name: d.name ?? d._name ?? "",
             slug: d.slug ?? String(d.id ?? d._id ?? "").toLowerCase().replace(/\s+/g, "_"),
         }));
-        return designs;
+        return mergePreviewOnlyDesigns(designs);
     } catch (error) {
         console.warn('Designs API unavailable, using mock designs:', error);
         return getMockDesigns();

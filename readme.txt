@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.8 =
+* Refreshed the Compact player look. The seekbar is now a full-width dynamic waveform (previously a thin range-input slider), matching the visual language of the Acoustic and Compact-Acoustic designs. Colors are driven by your existing Initial Waveform Color and Unplayed Waveform Color — no configuration changes needed. Existing customer settings and live embeds are unaffected; the change is visible in the plugin's Player Preview and in the compact design going forward.
+
 = 1.2.7 =
 * "View Ads.txt Content" button on the setup Submitted page now opens an in-page modal showing your ads.txt lines with a one-click Copy button. Previously the button redirected to the plugin landing page and flashed a "session expired" error, giving you no way to see or copy the content you needed to add. No navigation, no error toast — the modal stays on the current page so you can copy the lines and paste them into your ads.txt without losing setup context.
 
@@ -281,6 +284,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.8 =
+Refreshed Compact player visual — full-width waveform seekbar. Safe upgrade; no configuration changes required.
 
 = 1.2.7 =
 "View Ads.txt Content" button on the setup page now opens an in-page modal with your ads.txt lines + Copy button instead of a broken redirect. Safe upgrade; no configuration changes.

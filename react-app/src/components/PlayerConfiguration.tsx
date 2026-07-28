@@ -427,8 +427,11 @@ export default function PlayerConfiguration({
           </div>
         )}
 
-        {/* Waveform colors: only for Acoustic and Compact Acoustic designs */}
-        {(formData.playerDesign === "acoustic_player" || formData.playerDesign === "compact_acoustic_player") && (
+        {/* Waveform colors: shown for every design that renders WaveformBars.
+            2026-07-28: compact_player is now the waveform-based V2 layout,
+            so it also consumes these colors alongside acoustic and
+            compact-acoustic. */}
+        {(formData.playerDesign === "acoustic_player" || formData.playerDesign === "compact_acoustic_player" || formData.playerDesign === "compact_player") && (
           <>
             {/* Initial waveform color (shown when user sees the player for the first time) */}
             <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">

@@ -1,3 +1,9 @@
+// LEGACY — retired 2026-07-28. The `compact_player` slug now renders
+// CompactV2Player (waveform layout) via PlayerPreview.tsx. This file is
+// kept in-tree, unimported, so a rollback is one-line: swap the import
+// + branch in PlayerPreview.tsx back to CompactPlayerLegacy. Do NOT
+// import this from any live code — if it grows a real consumer, undo
+// the legacy rename below to reclaim the name.
 import { Backward15SVG, Forward15SVG } from './PlayerSVGs';
 import type { PlayerDesignProps } from './AcousticPlayer';
 import type { PlayState } from '../../hooks/useAudioPreview';
@@ -14,7 +20,7 @@ function getPlayIconClass(playState: PlayState): string {
   }
 }
 
-export function CompactPlayer({
+export function CompactPlayerLegacy({
   widgetClass,
   primaryColor,
   playerLabel,
