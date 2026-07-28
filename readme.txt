@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.7 =
+* "View Ads.txt Content" button on the setup Submitted page now opens an in-page modal showing your ads.txt lines with a one-click Copy button. Previously the button redirected to the plugin landing page and flashed a "session expired" error, giving you no way to see or copy the content you needed to add. No navigation, no error toast — the modal stays on the current page so you can copy the lines and paste them into your ads.txt without losing setup context.
+
 = 1.2.6 =
 * Your dashboard now shows the current server-side value for the "Show floating player" toggle, the player background color, and the site slug. Previously these three could stay out of sync with the Instaread admin's settings until you toggled them yourself, and clicking Save could overwrite server-side changes made on your behalf.
 
@@ -278,6 +281,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.7 =
+"View Ads.txt Content" button on the setup page now opens an in-page modal with your ads.txt lines + Copy button instead of a broken redirect. Safe upgrade; no configuration changes.
 
 = 1.2.6 =
 Additional dashboard fields (floating-player toggle, player background color, publication slug) now stay in sync with the current server-side configuration. Safe upgrade; existing settings are preserved.

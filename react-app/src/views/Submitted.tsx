@@ -19,6 +19,12 @@ export default function Submitted() {
   const [showAudioComingSoon, setShowAudioComingSoon] = useState<boolean>(true);
   const [adsStatus, setAdsStatus] = useState<'idle' | 'checking' | 'verified' | 'failed' | 'not_found' | 'error'>('idle');
   const [adsMessage, setAdsMessage] = useState<string>('');
+  // Ads.txt content fetched from Studio's wordpress/ads-config endpoint —
+  // persisted so the "View Ads.txt Content" button can render it in the
+  // inline modal below without a second network round-trip.
+  const [adsTxtContent, setAdsTxtContent] = useState<string>('');
+  const [showAdsModal, setShowAdsModal] = useState<boolean>(false);
+  const [adsCopyStatus, setAdsCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const verifyAdsTxt = async (websiteUrl: string, expectedContent: string) => {
     if (!websiteUrl || !expectedContent) return;
@@ -101,6 +107,9 @@ export default function Submitted() {
         const content = resultData.adsTxtContent;
 
         if (content) {
+          // Cache so the View Ads.txt Content modal below can render this
+          // without re-hitting Studio when the customer clicks the button.
+          setAdsTxtContent(content);
           await verifyAdsTxt(websiteUrl, content);
         }
       }
@@ -346,12 +355,20 @@ export default function Submitted() {
                 <div className="space-y-4">
                   <Button
                     onClick={() => {
-                      // Hard redirect to the main plugin page to avoid "Access Denied" errors
-                      // Add a query parameter to show a message on the landing page
                       if (adsStatus === 'verified') {
+                        // Verified path unchanged — advance customer to the
+                        // main plugin admin page for configuration.
                         window.location.href = 'admin.php?page=instaread-website';
                       } else {
-                        window.location.href = 'admin.php?page=instaread&ir_error=session_expired#/';
+                        // Not verified → OPEN THE MODAL so the customer can
+                        // read + copy the ads.txt content they need to add
+                        // to their site. Previous behavior was to navigate
+                        // to the landing page with ?ir_error=session_expired,
+                        // which produced a fast-flash error and no ads.txt —
+                        // customer had no way to see what to add. Support
+                        // ticket 2026-07-27 (thegeorgiasun.com).
+                        setAdsCopyStatus('idle');
+                        setShowAdsModal(true);
                       }
                     }}
                     className="w-full py-6 text-lg font-bold rounded-xl transition-all duration-300 shadow-lg bg-blue-600 hover:bg-blue-700 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
@@ -362,6 +379,107 @@ export default function Submitted() {
                   >
                     {adsStatus === 'verified' ? 'Continue to Configuration' : 'View Ads.txt Content'}
                   </Button>
+                </div>
+              )}
+
+              {/* Ads.txt content modal — appears inline on the Submitted
+                  page when the customer clicks "View Ads.txt Content" (and
+                  their ads.txt is not yet verified). Renders the exact
+                  content Studio returned from wordpress/ads-config with a
+                  one-click Copy button. Falls back to a friendly loading
+                  message if adsTxtContent hasn't loaded yet (network
+                  delay), and to a network-error message if the fetch
+                  failed entirely. */}
+              {showAdsModal && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Ads.txt content"
+                  onClick={() => setShowAdsModal(false)}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between border-b border-gray-200 p-6">
+                      <div>
+                        <h2 className="text-lg font-semibold text-gray-900">
+                          Add these lines to your ads.txt
+                        </h2>
+                        <p className="mt-1 text-sm text-gray-600">
+                          Copy the content below and paste it into the
+                          <code className="mx-1 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">ads.txt</code>
+                          file at the root of your domain
+                          (<code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">https://yoursite.com/ads.txt</code>).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAdsModal(false)}
+                        aria-label="Close"
+                        className="ml-4 rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      >
+                        <XCircle className="h-6 w-6" />
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-auto p-6">
+                      {adsTxtContent ? (
+                        <pre className="whitespace-pre-wrap break-all rounded-lg border border-gray-200 bg-gray-50 p-4 font-mono text-xs text-gray-800">
+                          {adsTxtContent}
+                        </pre>
+                      ) : adsStatus === 'error' ? (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                          We couldn't fetch your ads.txt content from Instaread. Please refresh
+                          the page and try again, or contact
+                          <a href="mailto:support@instaread.co" className="ml-1 underline">support@instaread.co</a>
+                          for the exact lines.
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Loading your ads.txt content…</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 p-6">
+                      <span className="text-xs text-gray-600">
+                        {adsCopyStatus === 'copied' && '✓ Copied to clipboard'}
+                        {adsCopyStatus === 'error' && '⚠ Copy failed — please select and copy manually'}
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          onClick={() => setShowAdsModal(false)}
+                          className="border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        >
+                          Close
+                        </Button>
+                        <Button
+                          type="button"
+                          disabled={!adsTxtContent}
+                          onClick={async () => {
+                            if (!adsTxtContent) return;
+                            try {
+                              await navigator.clipboard.writeText(adsTxtContent);
+                              setAdsCopyStatus('copied');
+                              setTimeout(() => setAdsCopyStatus('idle'), 2500);
+                            } catch {
+                              setAdsCopyStatus('error');
+                            }
+                          }}
+                          style={{
+                            background: 'linear-gradient(135deg, #0085E6 0%, #0066B3 100%)',
+                            color: 'white',
+                          }}
+                        >
+                          Copy Ads.txt
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
