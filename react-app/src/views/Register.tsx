@@ -15,7 +15,12 @@ import { FormData } from "../types";
 import { Button } from "@/components/ui/button";
 import Toast from "@/components/Toast";
 import TermsModal from "@/components/TermsModal";
-import { WORDPRESS_EXTERNAL_API_URL } from "@/constants";
+import {
+  WORDPRESS_EXTERNAL_API_URL,
+  PLAYER_COLOR_DEFAULT,
+  PLAYER_WAVEFORM_PLAYED_DEFAULT,
+  PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
+} from "@/constants";
 import { extractDomain } from "@/utils/wordpress";
 import { suggestWaveformTint } from "@/utils/color";
 
@@ -40,18 +45,25 @@ export default function Register() {
     playerDesign: "acoustic_player",
     appearance: "Light",
     playerTheme: "Classic",
-    playerColour: "#9266D8",
+    // Player Color default sourced from constants.ts. Fresh installs
+    // render with a deep navy blue — customer picks their own brand
+    // color, everything downstream tints from there. To change the
+    // default globally, edit PLAYER_COLOR_DEFAULT in constants.ts.
+    playerColour: PLAYER_COLOR_DEFAULT,
     playButtonHoverColorEnabled: false,
     playButtonHoverColor: "#000000",
     playerBackgroundColor: "#FFFFFF",
     playerLabelColor: "#000000",
     advertisementText: "",
     advertisementTextColor: "#000000",
-    // Seed the waveform colors from the default primary so first-render of
-    // the form shows them already tinted (matching Register's "auto-derive"
-    // default). suggestWaveformTint("#9266D8") → a soft lavender.
-    waveformPlayedColor: suggestWaveformTint("#9266D8") ?? "#C8B2EB",
-    waveformUnplayedColor: suggestWaveformTint("#9266D8") ?? "#C8B2EB",
+    // Waveform seed defaults sourced from constants.ts (two-tone look —
+    // played matches PLAYER_COLOR_DEFAULT; unplayed is its 50%
+    // white-blend tint via suggestWaveformTint). Auto-derive keeps
+    // the played bar tracking playerColour and re-tints unplayed as
+    // a lighter shade whenever the customer picks a new brand color
+    // — until the user manually edits either wave.
+    waveformPlayedColor: PLAYER_WAVEFORM_PLAYED_DEFAULT,
+    waveformUnplayedColor: PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
     waveformAutoDerived: true,
     timestampsColor: "#000000",
     displayAds: true,
@@ -180,21 +192,24 @@ export default function Register() {
       [name]: type === "checkbox" ? checked : value,
     };
 
-    // Auto-derive waveform colors from the primary brand color.
-    // Both waveform fields track playerColour as a lighter shade UNTIL the
-    // user manually edits one of them — at which point waveformAutoDerived
-    // flips false and the link breaks, preserving the user's choice across
-    // future primary changes and reloads.
+    // Auto-derive waveform colors from the primary brand color (2026-08-18
+    // product spec — two-tone look):
+    //   - PLAYED wave    → primary color as-is (the branded bar).
+    //   - UNPLAYED wave  → a LIGHTER shade of primary via suggestWaveformTint.
+    // On fresh install: played wave = PLAYER_WAVEFORM_PLAYED_DEFAULT
+    // (matches Player Color), unplayed wave = PLAYER_WAVEFORM_UNPLAYED_DEFAULT
+    // (its 50% white-blend tint). Both sourced from constants.ts.
+    // Auto-derive stays on until the user manually edits either wave,
+    // then the link breaks so subsequent primary picks stop overwriting
+    // their choice.
     if (name === "playerColour" && typeof value === "string") {
       // Default to true for legacy settings missing the flag (back-compat).
       const stillAuto = formData.waveformAutoDerived !== false;
       if (stillAuto) {
         const tint = suggestWaveformTint(value);
-        if (tint) {
-          newFormData.waveformPlayedColor = tint;
-          newFormData.waveformUnplayedColor = tint;
-          newFormData.waveformAutoDerived = true;
-        }
+        newFormData.waveformPlayedColor = value;
+        if (tint) newFormData.waveformUnplayedColor = tint;
+        newFormData.waveformAutoDerived = true;
       }
     }
     // User manually edited a waveform field — break the link.

@@ -166,3 +166,30 @@ export const INSTAREAD_LOGO_URL = "https://instaread.co/images/instaread_logo_gr
 
 /** Support email link (e.g. for custom branding). */
 export const SUPPORT_EMAIL = "support@instaread.com";
+
+// ─── Player color defaults ─────────────────────────────────────────────────
+/**
+ * Single source of truth for the player's initial color scheme on fresh
+ * installs. All Register/Settings/Preview/Configuration code reads from
+ * here — one edit updates every downstream reference (seed + fallback
+ * + engineering doc alignment).
+ *
+ * Two-tone waveform look:
+ *   PLAYER   → deep navy blue (readable brand-neutral default).
+ *   PLAYED   → matches PLAYER (auto-derive keeps them in lockstep).
+ *   UNPLAYED → suggestWaveformTint(PLAYER, 0.5): 50% white-blend of
+ *              PLAYER = a softer shade of the same hue.
+ *
+ * When bumping PLAYER_COLOR:
+ *   1. Recompute PLAYER_WAVEFORM_UNPLAYED via the same alpha=0.5
+ *      formula (or run `suggestWaveformTint(PLAYER_COLOR, 0.5)`
+ *      once and paste the hex).
+ *   2. Keep PLAYER_WAVEFORM_PLAYED === PLAYER_COLOR so fresh installs
+ *      render as one visually-coherent player.
+ *   3. Mirror the change in the engineering docs (Studio + WP plugin)
+ *      so ops+partnerships see the current defaults without opening
+ *      the code.
+ */
+export const PLAYER_COLOR_DEFAULT = "#134BA4";
+export const PLAYER_WAVEFORM_PLAYED_DEFAULT = "#134BA4";
+export const PLAYER_WAVEFORM_UNPLAYED_DEFAULT = "#89A5D2";

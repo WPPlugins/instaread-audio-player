@@ -2,6 +2,10 @@ import { PlayerConfigurationProps } from "@/types";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import {
+  PLAYER_WAVEFORM_PLAYED_DEFAULT,
+  PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
+} from "@/constants";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -36,7 +40,7 @@ export default function PlayerConfiguration({
       <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
         <h2 className="text-sm font-semibold text-gray-900">Player Configuration</h2>
         <p className="text-sm text-gray-600 mt-2">
-          Play around with the options below to match the player design to your requirements. By default we use: <strong>white</strong> background, <strong>black</strong> waveform (played), <strong>grey</strong> track unfinished, <strong>black</strong> for label and advertisement text, and <strong>black</strong> for the play button on hover (rollover).
+          Play around with the options below to match the player design to your requirements. By default we use: <strong>white</strong> background, <strong>brand blue</strong> waveform (played) with a <strong>lighter blue</strong> tint for the unplayed portion, <strong>black</strong> for label and advertisement text, and <strong>black</strong> for the play button on hover (rollover). Pick a Player Color to re-tint the played waveform to your brand — the unplayed waveform auto-derives as a lighter shade of it.
         </p>
       </div>
 
@@ -233,7 +237,7 @@ export default function PlayerConfiguration({
             type="button"
             onClick={() => setShowAdvanced((v) => !v)}
             disabled={readOnly}
-            className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900 focus:outline-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span
               className={`inline-block transition-transform duration-150 ${showAdvanced ? "rotate-90" : ""}`}
@@ -440,7 +444,7 @@ export default function PlayerConfiguration({
                   Initial waveform color
                 </label>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Color of the waveform when the user sees it for the first time (before playback). Auto-derived from your Player Color as a lighter shade — change it here if you want a different color.
+                  Color of the waveform when the user sees it for the first time (before playback). Once the user clicks play, the played portion continues to use this color and the unplayed portion switches to the unplayed color below. Auto-derived from your Player Color — change it here if you want a different color.
                 </p>
               </div>
               <div className="col-span-8">
@@ -449,14 +453,14 @@ export default function PlayerConfiguration({
                     id="waveformPlayedColor"
                     name="waveformPlayedColor"
                     type="color"
-                    value={formData.waveformPlayedColor ?? "#000000"}
+                    value={formData.waveformPlayedColor ?? PLAYER_WAVEFORM_PLAYED_DEFAULT}
                     onChange={onInputChange}
                     className="w-16 h-10 p-1 cursor-pointer"
                     disabled={readOnly}
                   />
                   <Input
                     type="text"
-                    value={formData.waveformPlayedColor ?? "#000000"}
+                    value={formData.waveformPlayedColor ?? PLAYER_WAVEFORM_PLAYED_DEFAULT}
                     onChange={onInputChange}
                     name="waveformPlayedColor"
                     className="flex-1"
@@ -473,7 +477,7 @@ export default function PlayerConfiguration({
                   Unplayed waveform color
                 </label>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Color for the portion that has not been played yet. Once playback starts, the played part uses the player color and the rest stays this color. Auto-derived from your Player Color — change it here to override.
+                  Color for the portion that has not been played yet. Auto-derived as a lighter shade of your Player Color — change it here to override.
                 </p>
               </div>
               <div className="col-span-8">
@@ -482,14 +486,14 @@ export default function PlayerConfiguration({
                     id="waveformUnplayedColor"
                     name="waveformUnplayedColor"
                     type="color"
-                    value={formData.waveformUnplayedColor ?? "#6B7280"}
+                    value={formData.waveformUnplayedColor ?? PLAYER_WAVEFORM_UNPLAYED_DEFAULT}
                     onChange={onInputChange}
                     className="w-16 h-10 p-1 cursor-pointer"
                     disabled={readOnly}
                   />
                   <Input
                     type="text"
-                    value={formData.waveformUnplayedColor ?? "#6B7280"}
+                    value={formData.waveformUnplayedColor ?? PLAYER_WAVEFORM_UNPLAYED_DEFAULT}
                     onChange={onInputChange}
                     name="waveformUnplayedColor"
                     className="flex-1"

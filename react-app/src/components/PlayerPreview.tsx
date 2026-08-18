@@ -1,4 +1,9 @@
 import { PlayerPreviewProps } from "@/types";
+import {
+  PLAYER_COLOR_DEFAULT,
+  PLAYER_WAVEFORM_PLAYED_DEFAULT,
+  PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
+} from "@/constants";
 import "../styles/instaread-player.css";
 import { AcousticPlayer } from "./players/AcousticPlayer";
 import { CompactAcousticPlayer } from "./players/CompactAcousticPlayer";
@@ -71,10 +76,10 @@ export default function PlayerPreview({
 
   // CSS custom properties — drive all colors in the player HTML/CSS
   const cssVars = {
-    "--primary-color": playerColour ?? "#0085e6",
+    "--primary-color": playerColour ?? PLAYER_COLOR_DEFAULT,
     "--player-label-color": playerLabelColor ?? "#000000",
-    "--initial-waveform-color": waveformPlayedColor ?? "#010101",
-    "--track-unfinished-bg-color": waveformUnplayedColor ?? "#6B7280",
+    "--initial-waveform-color": waveformPlayedColor ?? PLAYER_WAVEFORM_PLAYED_DEFAULT,
+    "--track-unfinished-bg-color": waveformUnplayedColor ?? PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
     "--advertisement-text-color": isDark
       ? "#ffffff"
       : (advertisementTextColor ?? "#000000"),
@@ -85,12 +90,12 @@ export default function PlayerPreview({
     "--default-ad-bg": `url(${defaultAdImage})`,
     "--rollover-color": (playButtonHoverColorEnabled && playButtonHoverColor)
       ? playButtonHoverColor
-      : (playerColour ?? "#0085e6"),
+      : (playerColour ?? PLAYER_COLOR_DEFAULT),
   } as React.CSSProperties;
 
   const playerProps: PlayerDesignProps = {
     widgetClass,
-    primaryColor: playerColour ?? "#0085e6",
+    primaryColor: playerColour ?? PLAYER_COLOR_DEFAULT,
     playerLabel: controller.label,
     advertisementText: advertisementText || "Sponsored By",
     cssVars,

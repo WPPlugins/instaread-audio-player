@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.9 =
+* Player defaults refreshed: Player Color and initial waveform now default to deep navy (#134BA4), unplayed waveform to a lighter shade of the same hue (#89A5D2). Two-tone look on fresh installs. Auto-derive keeps waveforms tinted from your Player Color when you pick your brand. Show-advanced-settings toggle now shows a pointer cursor.
+
 = 1.2.8 =
 * Refreshed the Compact player look. The seekbar is now a full-width dynamic waveform (previously a thin range-input slider), matching the visual language of the Acoustic and Compact-Acoustic designs. Colors are driven by your existing Initial Waveform Color and Unplayed Waveform Color — no configuration changes needed. Existing customer settings and live embeds are unaffected; the change is visible in the plugin's Player Preview and in the compact design going forward.
 
@@ -284,6 +287,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.9 =
+New color defaults on fresh installs only. Existing configurations preserved.
 
 = 1.2.8 =
 Refreshed Compact player visual — full-width waveform seekbar. Safe upgrade; no configuration changes required.
