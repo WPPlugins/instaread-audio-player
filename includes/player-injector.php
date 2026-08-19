@@ -499,6 +499,18 @@ class InstareadPlayerInjector {
      * @return string Modified content with player injected
      */
     public function inject_player($content) {
+        // Check 0: Idempotency — bail if this content already carries our slot.
+        // WordPress' `the_content` filter is invoked more than once per page on
+        // several page builders (tagDiv Composer / Newspaper theme calls it
+        // twice — once for a preview/meta pass, once for the full body block),
+        // which used to render two live players stacked on the article. Also
+        // covers the case where an author has manually pasted the shortcode
+        // and the auto-injector would otherwise add a second slot on top.
+        if (strpos($content, 'instaread-player-slot') !== false) {
+            $this->log('Skipping injection: slot already present in content (dedup guard).');
+            return $content;
+        }
+
         // Check 1: Plugin must be configured
         if (!$this->settings['configured']) {
             $this->log('Skipping injection: plugin not configured');

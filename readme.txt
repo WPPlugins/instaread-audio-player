@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.9
+Stable tag: 1.2.10
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.10 =
+* Improved reliability of player placement on themes and page builders that render the article content more than once per page. In those setups, the audio player could occasionally appear twice on a single article; it now renders once regardless of how many times the theme re-renders the content. No configuration changes required — existing settings and manually-placed shortcodes are preserved.
+
 = 1.2.9 =
 * Player defaults refreshed: Player Color and initial waveform now default to deep navy (#134BA4), unplayed waveform to a lighter shade of the same hue (#89A5D2). Two-tone look on fresh installs. Auto-derive keeps waveforms tinted from your Player Color when you pick your brand. Show-advanced-settings toggle now shows a pointer cursor.
 
@@ -287,6 +290,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.10 =
+Safe upgrade. Existing settings are preserved and no configuration changes are required.
 
 = 1.2.9 =
 New color defaults on fresh installs only. Existing configurations preserved.
