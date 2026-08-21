@@ -390,6 +390,13 @@ class InstareadPlayerInjector {
             
             // Manage posts settings (for date filtering)
             'manage_posts' => $db_settings['manage_posts'] ?? ['option' => 'enable_all'],
+
+            // Per-post-type enable map. Default preserves the old hardcoded
+            // `$post->post_type !== 'post'` bail semantic — existing sites
+            // upgrading see no behavior change until an admin opts new post
+            // types in via the React ManagePosts UI. See config/options.php
+            // `enabled_post_types` for the full doc.
+            'enabled_post_types' => $db_settings['enabled_post_types'] ?? ['post' => true],
         ];
     }
     
@@ -536,11 +543,31 @@ class InstareadPlayerInjector {
             return $content;
         }
 
-        // Check 3.5: Strictly check for 'post' type (no Pages)
-        if ($post->post_type !== 'post') {
+        // Check 3.4: Home-page HARD guard. Always bail on the site homepage
+        // and the blog-posts index regardless of enabled_post_types map or
+        // per-post metabox setting. Two cases both covered:
+        //   - is_front_page(): true for the static Page assigned as homepage
+        //     (WP Settings → Reading → "Your homepage displays: A static page")
+        //   - is_home(): true for the blog-posts index (dynamic or static)
+        // Directive 2026-08-21: even if an admin enables the `page` post
+        // type, the homepage template must never render the player. Applies
+        // BEFORE the post-type gate so no configuration can override it.
+        if (is_front_page() || is_home()) {
+            $this->log('Skipping injection: home/front page');
             return $content;
         }
-        
+
+        // Check 3.5: Post-type gate. Replaces the older hardcoded
+        // `$post->post_type !== 'post'` bail with the admin-configurable
+        // `enabled_post_types` map. Default map is `{post: true}` on new
+        // installs so upgrade behavior is identical to the old hardcode.
+        // Admin can tick `page` (and any CPT) via the React ManagePosts UI.
+        $enabled_types = $this->settings['enabled_post_types'] ?? ['post' => true];
+        if (empty($enabled_types[$post->post_type])) {
+            $this->log('Skipping injection: post type "' . $post->post_type . '" not in enabled_post_types');
+            return $content;
+        }
+
         // Check 4: Per-post enable/disable (from metabox)
         $post_enabled = get_post_meta($post->ID, '_instaread_enabled', true);
         if ($post_enabled === '0') {

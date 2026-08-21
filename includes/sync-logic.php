@@ -311,6 +311,19 @@ class InstareadSync {
             $new_settings['manage_posts'] = $settings['manage_posts'] ?? ['option' => 'enable_all'];
         }
 
+        // enabled_post_types — API returns camelCase 'enabledPostTypes', fall
+        // back to snake_case 'enabled_post_types' for symmetry with above.
+        // Preserve the local value if the API row doesn't carry it (partner
+        // was onboarded before this feature shipped and Studio hasn't been
+        // updated yet — mustn't wipe the admin's local toggles).
+        $remote_enabled_types = $wp_config['enabledPostTypes'] ?? $wp_config['enabled_post_types'] ?? null;
+        if (is_array($remote_enabled_types) && !empty($remote_enabled_types)) {
+            $new_settings['enabled_post_types'] = $remote_enabled_types;
+        } else {
+            $new_settings['enabled_post_types'] = $settings['enabled_post_types'] ?? ['post' => true];
+        }
+
+
         // One-shot: the first time we observe partner approval, enable the
         // visible player slot on the customer's behalf. Guarded by
         // instaread_approval_auto_toggled_at so this fires exactly once per

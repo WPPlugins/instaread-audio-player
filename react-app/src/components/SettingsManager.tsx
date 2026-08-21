@@ -435,6 +435,9 @@ export default function SettingsManager({ formData: initialFormData, onSave, ini
                 onChange={(data) => {
                   setFormData({ ...formData, managePosts: data });
                 }}
+                onEnabledPostTypesChange={(map) => {
+                  setFormData({ ...formData, enabledPostTypes: map });
+                }}
                 readOnly={false}
               />
             )}

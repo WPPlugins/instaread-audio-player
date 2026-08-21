@@ -235,6 +235,30 @@ class Instaread_Settings_Mapper {
             'is_playlist' => $existing['is_playlist'] ?? false,
             'playlist_height' => $existing['playlist_height'] ?? '80vh',
             'manage_posts' => $manage_posts_settings,
+
+            // enabled_post_types: React sends `enabledPostTypes` as
+            // `{ post: true, page: false, product: false, ... }`. Preserve
+            // to `existing['enabled_post_types']` when the React payload
+            // omits the key (partial save from a form that doesn't touch
+            // the checkbox list). Sanitize each key to a valid post-type
+            // slug and cast values to bool so a bad payload can't inject
+            // arbitrary settings shapes.
+            'enabled_post_types' => (function () use ($form_data, $existing) {
+                if (!isset($form_data['enabledPostTypes']) || !is_array($form_data['enabledPostTypes'])) {
+                    return $existing['enabled_post_types'] ?? ['post' => true];
+                }
+                $out = [];
+                foreach ($form_data['enabledPostTypes'] as $type => $on) {
+                    if (!is_string($type)) continue;
+                    $type = sanitize_key($type);
+                    if ($type === '') continue;
+                    $out[$type] = (bool) $on;
+                }
+                // If the sanitized map is empty (all keys were garbage),
+                // fall back to the safe default rather than silently
+                // disabling injection everywhere.
+                return $out ?: ['post' => true];
+            })(),
         ];
     }
 
@@ -353,6 +377,41 @@ class Instaread_Settings_Mapper {
                 'position'      => $react_position,
             ],
             'managePosts'  => $settings['manage_posts'] ?? $defaults['managePosts'],
+            // Per-post-type enable map. Reverse of form_data_to_settings above.
+            // Also send the FULL list of public post types on the site so the
+            // React UI can render a checkbox for every one — including CPTs
+            // the admin has never toggled, which won't appear in the stored
+            // map. The two arrays combine on the React side to show the
+            // complete list with correct checked/unchecked state.
+            'enabledPostTypes' => $settings['enabled_post_types'] ?? ['post' => true],
+            'availablePostTypes' => (function () {
+                $out = [];
+                if (function_exists('get_post_types')) {
+                    $types = get_post_types(['public' => true], 'objects');
+                    if (is_array($types)) {
+                        foreach ($types as $slug => $obj) {
+                            // Skip WP internals that shouldn't be player targets
+                            // (attachments are media library items; the rest are
+                            // hidden from post type queries by default).
+                            if (in_array($slug, ['attachment', 'revision', 'nav_menu_item'], true)) continue;
+                            $out[] = [
+                                'slug' => $slug,
+                                'label' => isset($obj->labels->singular_name) ? $obj->labels->singular_name : $slug,
+                            ];
+                        }
+                    }
+                }
+                // Guaranteed fallback so the React UI always has at least
+                // post/page in the checkbox list even if get_post_types is
+                // absent (edge case: heavily-locked-down WP install).
+                if (empty($out)) {
+                    $out = [
+                        ['slug' => 'post', 'label' => 'Post'],
+                        ['slug' => 'page', 'label' => 'Page'],
+                    ];
+                }
+                return $out;
+            })(),
             'status'       => get_option('instaread_status', 'pending'),
             'pluginStatus' => get_option('instaread_plugin_status', 'activated'),
         ];

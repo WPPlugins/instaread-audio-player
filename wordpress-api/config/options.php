@@ -54,5 +54,16 @@ function instaread_wpapi_default_settings() {
         'use_custom_position' => false,
         'injection_rules'   => [],
         'manage_posts'      => ['option' => 'enable_all'],
+        // Per-post-type enable map. Keys are WordPress post type slugs; values
+        // are booleans. Only post types with `true` here receive the player
+        // slot. `post` is the safe default so existing sites see no behavior
+        // change on upgrade (the injector's older code hardcoded
+        // `$post->post_type !== 'post'` bail; this preserves that semantic).
+        // Admin UI in ManagePosts.tsx renders a checkbox for each public post
+        // type on the site (post, page, and any CPTs). Home-page templates
+        // are ALWAYS excluded regardless of this map — see the
+        // `is_front_page() || is_home()` hard guard in
+        // includes/player-injector.php::inject_player().
+        'enabled_post_types' => ['post' => true],
     ];
 }

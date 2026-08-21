@@ -69,6 +69,20 @@ export interface FormData {
     includeSlugs?: string[];
     includeUrls?: string[];
   };
+  // Per-post-type enable map (2026-08-21). Keys are WP post-type slugs;
+  // values are booleans. Server default is `{post: true}` so existing sites
+  // upgrade with the same "posts only" semantic. Admin ticks additional
+  // post types (page + CPTs) via checkbox row in ManagePosts.tsx. Home
+  // pages (is_front_page / is_home) are ALWAYS excluded regardless of
+  // this map — server-side hard guard in player-injector.php. Per-post
+  // exclusion is handled by the existing "Disable On Specific Posts"
+  // radio option (URL/category admin list), not a separate metabox gate.
+  enabledPostTypes?: Record<string, boolean>;
+  // Server-supplied list of public post types on the site (post, page, and
+  // any CPTs). Used by ManagePosts.tsx to render one checkbox per available
+  // type — so a site with WooCommerce sees a "Product" checkbox alongside
+  // Post + Page. Never persisted; recomputed on every settings GET.
+  availablePostTypes?: { slug: string; label: string }[];
   partnerKey?: string;
   adsTxt?: string;
   adsTxtUrl?: string;

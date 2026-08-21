@@ -43,10 +43,16 @@ interface ManagePostsProps {
     includeSlugs?: string[];
     includeUrls?: string[];
   }) => void;
+  // Called when the "Enable On Content Types" checkbox row changes. Kept
+  // separate from onChange (which only carries managePosts fields) so the
+  // parent component can update formData.enabledPostTypes directly without
+  // reshaping the existing onChange contract that Register.tsx +
+  // SettingsManager.tsx both consume today.
+  onEnabledPostTypesChange?: (map: Record<string, boolean>) => void;
   readOnly?: boolean;
 }
 
-export default function ManagePosts({ formData, onChange, onSubmit, readOnly = false }: ManagePostsProps) {
+export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPostTypesChange, readOnly = false }: ManagePostsProps) {
   const managePostsData = formData.managePosts || { option: "enable_all" };
 
   const [selectedOption, setSelectedOption] = useState<PlayerActivationOption>(managePostsData.option);
@@ -271,15 +277,157 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
     return `${day}/${month}/${year}`;
   };
 
+  // Adaptive label helper (2026-08-21). Builds a human-readable plural phrase
+  // from the enabled_post_types map so the 4 radio-option labels read naturally
+  // regardless of which content types the admin ticked. Examples:
+  //   {post: true}                              → "Posts"
+  //   {post: true, page: true}                  → "Posts and Pages"
+  //   {post: true, page: true, product: true}   → "Posts, Pages, and Products"
+  //   {page: true}                              → "Pages"
+  // Falls back to "Content" when nothing is ticked (should never happen given
+  // the toggleEnabled guardrail below, but safe).
+  const enabledTypesPhrase = (() => {
+    const map = formData.enabledPostTypes || { post: true };
+    const available =
+      formData.availablePostTypes && formData.availablePostTypes.length > 0
+        ? formData.availablePostTypes
+        : [
+            { slug: "post", label: "Post" },
+            { slug: "page", label: "Page" },
+          ];
+    // Preserve the availablePostTypes order (post first, page second, CPTs
+    // after) so the phrase reads consistently across renders.
+    const labels = available
+      .filter((pt) => !!map[pt.slug])
+      .map((pt) => {
+        const l = pt.label || pt.slug;
+        // Pluralize — WP labels are singular by convention. Trailing "s"
+        // for most, "es" for words ending in s/x/z/ch/sh.
+        return /(s|x|z|ch|sh)$/i.test(l) ? l + "es" : l + "s";
+      });
+    if (labels.length === 0) return "Content";
+    if (labels.length === 1) return labels[0];
+    if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+    // Oxford comma for 3+: "A, B, and C"
+    return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
+  })();
+
   return (
     <div className="bg-white border border-gray-200 rounded">
-      {/* Header */}
+      {/* Header — renamed 2026-08-21 from "Manage Posts" → "Manage Content"
+          now that Pages and CPTs are supported. Internal formData.managePosts
+          key is unchanged (breaking-change would ripple through Studio DTOs). */}
       <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-        <h2 className="text-sm font-semibold text-gray-900">Manage Posts</h2>
+        <h2 className="text-sm font-semibold text-gray-900">Manage Content</h2>
       </div>
 
       {/* Content */}
       <div className="p-6">
+        {/* Enable On Content Types (2026-08-21). Single-column checkbox
+            table — one row per public post type discovered on the site.
+            Ticked types get the player slot; unticked types skip injection
+            entirely. Per-post opt-outs are handled by the existing "Disable
+            On Specific Posts" radio below (admin-side URL/category exclusion
+            list). Home pages (WP is_front_page / is_home) are ALWAYS
+            excluded regardless of these ticks — enforced server-side in
+            player-injector.php. */}
+        {(() => {
+          const available =
+            formData.availablePostTypes && formData.availablePostTypes.length > 0
+              ? formData.availablePostTypes
+              : [
+                  { slug: "post", label: "Post" },
+                  { slug: "page", label: "Page" },
+                ];
+          const enabledMap = formData.enabledPostTypes || { post: true };
+          const toggleEnabled = (slug: string, on: boolean) => {
+            if (readOnly) return;
+            const next = { ...enabledMap, [slug]: on };
+            // Guardrail: never let the admin unset every type — the site
+            // would emit no player anywhere and it looks like the plugin
+            // is broken. Force `post` back to true if the resulting map
+            // has no enabled entries.
+            const anyOn = Object.values(next).some(Boolean);
+            if (!anyOn) next.post = true;
+            if (onEnabledPostTypesChange) onEnabledPostTypesChange(next);
+          };
+          return (
+            <div className="mb-8 pb-8 border-b border-gray-200">
+              {/* Section heading — the "home page excluded" note moved out
+                  of here and into the Page row inline (see below) because
+                  the exclusion is specifically about the Page post type
+                  (WP is_front_page / is_home targets a Page). Keeping it
+                  in the section header made it read as if it applied to
+                  Posts too, which isn't the case. */}
+              <h3 className="text-base font-semibold text-gray-900 leading-6 mb-2">
+                Enable On Content Types
+              </h3>
+              <p className="text-sm text-gray-600 leading-relaxed">
+                Choose which content types receive the audio player. To skip
+                individual items, use the "Disable On Specific Posts" option
+                below to add categories or URLs.
+              </p>
+
+              {/* Explicit mt-6 to separate the table from the helper paragraph
+                  above (mb on the <p> alone wasn't enough — the table's border
+                  hugged the text). Header row uses py-3 for balance with the
+                  data rows below and a slightly darker bg-gray-100 so the
+                  column labels read as a distinct band. */}
+              <div className="mt-6 rounded-md border border-gray-200 overflow-hidden">
+                <div className="grid grid-cols-[1fr_140px] items-center gap-4 px-4 py-3 bg-gray-100 border-b border-gray-200 text-[11px] uppercase tracking-wider font-semibold text-gray-600">
+                  <span>Content Type</span>
+                  <span className="text-center">Enabled</span>
+                </div>
+                {available.map((pt, idx) => (
+                  <div
+                    key={pt.slug}
+                    className={
+                      "grid grid-cols-[1fr_140px] items-center gap-4 px-4 py-3 text-sm text-gray-800 " +
+                      (idx < available.length - 1 ? "border-b border-gray-100 " : "")
+                    }
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium capitalize">{pt.label}</span>
+                        {pt.slug === "post" && (
+                          <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-semibold">
+                            Recommended
+                          </span>
+                        )}
+                      </div>
+                      {/* Inline scope hint on the Page row only. The home-
+                          page hard guard (server-side is_front_page +
+                          is_home in player-injector.php) specifically
+                          affects Page-typed content, so surfacing the
+                          note here reads as "even if you tick this, X".
+                          Other content types don't have equivalent
+                          global-exclude scopes so no note on them. */}
+                      {pt.slug === "page" && (
+                        <span className="text-xs text-gray-500 leading-snug">
+                          Home page and blog archives are always excluded.
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex justify-center">
+                      <input
+                        type="checkbox"
+                        checked={!!enabledMap[pt.slug]}
+                        disabled={readOnly}
+                        onChange={(e) => toggleEnabled(pt.slug, e.target.checked)}
+                        className={
+                          "h-4 w-4 rounded " +
+                          (readOnly ? "cursor-default" : "cursor-pointer")
+                        }
+                        aria-label={`Enable player on ${pt.label}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         <RadioGroup
           value={selectedOption}
           onValueChange={(value: PlayerActivationOption) => {
@@ -316,14 +464,14 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                 className="block text-base font-medium text-gray-900 cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <span>Enable On All Posts</span>
+                  <span>Enable On All {enabledTypesPhrase}</span>
                   <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded font-medium">
                     Recommended
                   </span>
                 </div>
               </label>
               <p className="text-sm text-gray-600 mt-1">
-                Enable Instaread Audio Player On All Posts
+                Enable Instaread Audio Player On All {enabledTypesPhrase}
               </p>
             </div>
           </div>
@@ -341,10 +489,10 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                   htmlFor="enable_date_range"
                   className="block text-base font-medium text-gray-900 cursor-pointer"
                 >
-                  Enable On All Posts Published
+                  Enable On All {enabledTypesPhrase} Published
                 </label>
                 <p className="text-sm text-gray-600 mt-1">
-                  Enable Instaread Audio Player On All Posts For Selected Date Range
+                  Enable Instaread Audio Player On All {enabledTypesPhrase} For Selected Date Range
                 </p>
               </div>
               <div className="flex items-center gap-3 flex-shrink-0">
@@ -455,10 +603,10 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                 htmlFor="enable_specific"
                 className="block text-base font-medium text-gray-900 cursor-pointer"
               >
-                Enable On Specific Posts
+                Enable On Specific {enabledTypesPhrase}
               </label>
               <p className="text-sm text-gray-600 mt-1">
-                Enable Instaread Audio Player ONLY on posts in these categories or URLs.
+                Enable Instaread Audio Player ONLY on {enabledTypesPhrase.toLowerCase()} in these categories or URLs.
               </p>
 
               {/* Show input fields when enable_specific option is selected */}
@@ -606,10 +754,10 @@ export default function ManagePosts({ formData, onChange, onSubmit, readOnly = f
                 htmlFor="manual"
                 className="block text-base font-medium text-gray-900 cursor-pointer"
               >
-                Disable On Specific Posts
+                Disable On Specific {enabledTypesPhrase}
               </label>
               <p className="text-sm text-gray-600 mt-1">
-                Enable Instaread Audio Player everywhere EXCEPT these specific posts.
+                Enable Instaread Audio Player everywhere EXCEPT these specific {enabledTypesPhrase.toLowerCase()}.
               </p>
 
               {/* Show input fields when manual option is selected */}

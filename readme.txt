@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.10
+Stable tag: 1.2.11
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.11 =
+* New setting to enable Instaread on Pages and other content types alongside Posts. The Manage Content section now includes an "Enable On Content Types" checkbox row where you can tick each content type your site publishes; the player and audio generation activate only on the ticked types. Your home page and blog archive pages are always excluded to keep listing pages clean. The existing "Enable On All Posts", "Specific Posts", and "Disable On Specific Posts" options automatically update their wording to reflect whichever content types you enabled — for example, ticking both Posts and Pages changes the label to "Enable On All Posts and Pages". No configuration changes required for existing sites — the previous "Posts only" behavior is preserved by default.
+
 = 1.2.10 =
 * Improved reliability of player placement on themes and page builders that render the article content more than once per page. In those setups, the audio player could occasionally appear twice on a single article; it now renders once regardless of how many times the theme re-renders the content. No configuration changes required — existing settings and manually-placed shortcodes are preserved.
 
@@ -290,6 +293,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.11 =
+Safe upgrade. Existing settings are preserved and the previous Posts-only behavior stays unchanged unless you tick additional content types in the new Manage Content section.
 
 = 1.2.10 =
 Safe upgrade. Existing settings are preserved and no configuration changes are required.

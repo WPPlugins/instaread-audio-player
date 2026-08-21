@@ -81,6 +81,11 @@ export default function Register() {
     managePosts: {
       option: "enable_all",
     },
+    // Per-post-type enable map. Defaults to `{post: true}` so the initial
+    // "Connect to Instaread" POST carries the same semantics as the
+    // pre-2026-08-21 hardcoded post-only behavior. Admin ticks additional
+    // types (page + CPTs) via the new checkbox row in ManagePosts.tsx.
+    enabledPostTypes: { post: true } as Record<string, boolean>,
     pluginStatus: "activated",
   });
 
@@ -403,6 +408,7 @@ export default function Register() {
       useCustomPosition: !data.playerPosition?.useDefault,
       injectionRules: injectionRules,
       managePosts: data.managePosts,
+      enabledPostTypes: data.enabledPostTypes || { post: true },
       isWordpress: true,
     } as any; // Cast to any to avoid strict DTO lint errors if fields are slightly mismatched
   };
@@ -623,6 +629,9 @@ export default function Register() {
             formData={formData}
             onChange={(data) => {
               setFormData({ ...formData, managePosts: data });
+            }}
+            onEnabledPostTypesChange={(map) => {
+              setFormData({ ...formData, enabledPostTypes: map });
             }}
           />
 
