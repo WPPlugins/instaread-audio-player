@@ -169,6 +169,11 @@ export default function Request() {
           useCustomPosition: !data.playerPosition?.useDefault, // camelCase
           injectionRules: injectionRules, // camelCase
           managePosts: data.managePosts, // camelCase
+          // Per-post-type enable map — must be sent on every save so Studio
+          // doesn't fall back to `{post: true}` and wipe the customer's
+          // Pages/CPT selections on the next hourly sync back to the plugin.
+          // Register.tsx sends this too; keep the two payloads in lockstep.
+          enabledPostTypes: data.enabledPostTypes || { post: true },
           voices: (data.voices || []).map((v: any) => ({ id: v.id, providerId: v.providerId || 1 })),
           isWordpress: true,
           // Note: status is set by backend, not frontend (security)
