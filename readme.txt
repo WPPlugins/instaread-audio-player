@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.12
+Stable tag: 1.2.13
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.13 =
+* The Enable On Content Types section now groups your site's content types into Primary, More, and Advanced sections so sites with many custom post types stay readable, with a warning label on framework and template content types to avoid accidental enabling.
+
 = 1.2.12 =
 * Improved reliability of the Enable On Content Types selection so custom post-type and Page toggles persist across the plugin's periodic sync.
 
@@ -296,6 +299,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.13 =
+Safe upgrade; no configuration changes required. Existing settings are preserved.
 
 = 1.2.12 =
 Safe upgrade; no configuration changes required. Existing settings are preserved.

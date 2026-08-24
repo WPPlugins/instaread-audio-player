@@ -308,8 +308,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     if (labels.length === 0) return "Content";
     if (labels.length === 1) return labels[0];
     if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
-    // Oxford comma for 3+: "A, B, and C"
-    return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
+    // 3+ ticked types would produce an unwieldy Oxford-comma list
+    // ("Posts, Pages, Blogs, Reviews, News, and Features") that overflows
+    // the radio option label on narrow admin viewports. Collapse to a
+    // generic phrase once we're past 2 — the checkbox table above already
+    // shows exactly which types are enabled, so the radio doesn't need
+    // to enumerate them a second time.
+    return "Selected Content Types";
   })();
 
   return (
@@ -336,8 +341,8 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
             formData.availablePostTypes && formData.availablePostTypes.length > 0
               ? formData.availablePostTypes
               : [
-                  { slug: "post", label: "Post" },
-                  { slug: "page", label: "Page" },
+                  { slug: "post", label: "Post", isSystem: false },
+                  { slug: "page", label: "Page", isSystem: false },
                 ];
           const enabledMap = formData.enabledPostTypes || { post: true };
           const toggleEnabled = (slug: string, on: boolean) => {
@@ -351,14 +356,86 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
             if (!anyOn) next.post = true;
             if (onEnabledPostTypesChange) onEnabledPostTypesChange(next);
           };
+
+          // Three-tier grouping so a site with 20+ CPTs (Elementor +
+          // ElementsKit + WooCommerce + custom CPTs) doesn't dump a wall
+          // of checkboxes on the customer:
+          //   PRIMARY:   post, page, and any CPT already enabled — always
+          //              visible so the customer sees exactly what's
+          //              currently on and can turn things off.
+          //   MORE:      unticked article-shaped CPTs (isSystem=false).
+          //              Hidden behind a "Show more content types" toggle.
+          //   ADVANCED:  system / builder / template CPTs (isSystem=true).
+          //              Hidden behind a separate "Show advanced content
+          //              types" toggle with a warning — customer CAN
+          //              enable one if they insist, but they have to opt
+          //              in to see the list.
+          const primary = available.filter(
+            (pt) => pt.slug === "post" || pt.slug === "page" || !!enabledMap[pt.slug]
+          );
+          const moreTypes = available.filter(
+            (pt) =>
+              !primary.some((p) => p.slug === pt.slug) && !pt.isSystem
+          );
+          const advancedTypes = available.filter(
+            (pt) =>
+              !primary.some((p) => p.slug === pt.slug) && !!pt.isSystem
+          );
+
+          const renderRow = (pt: { slug: string; label: string; isSystem?: boolean }, isLast: boolean) => (
+            <div
+              key={pt.slug}
+              className={
+                "grid grid-cols-[1fr_140px] items-center gap-4 px-4 py-3 text-sm text-gray-800 " +
+                (!isLast ? "border-b border-gray-100 " : "")
+              }
+            >
+              <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-medium capitalize">{pt.label}</span>
+                  {pt.slug === "post" && (
+                    <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-semibold">
+                      Recommended
+                    </span>
+                  )}
+                  {pt.isSystem && (
+                    <span
+                      className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold"
+                      title="This is a template, layout, or framework content type. Enabling it will likely inject the player into UI fragments, not articles."
+                    >
+                      System
+                    </span>
+                  )}
+                </div>
+                {pt.slug === "page" && (
+                  <span className="text-xs text-gray-500 leading-snug">
+                    Home page and blog archives are always excluded.
+                  </span>
+                )}
+                {pt.isSystem && (
+                  <span className="text-xs text-gray-500 leading-snug">
+                    Framework / template content — enable only if you know this holds article-like content.
+                  </span>
+                )}
+              </div>
+              <div className="flex justify-center">
+                <input
+                  type="checkbox"
+                  checked={!!enabledMap[pt.slug]}
+                  disabled={readOnly}
+                  onChange={(e) => toggleEnabled(pt.slug, e.target.checked)}
+                  className={
+                    "h-4 w-4 rounded " +
+                    (readOnly ? "cursor-default" : "cursor-pointer")
+                  }
+                  aria-label={`Enable player on ${pt.label}`}
+                />
+              </div>
+            </div>
+          );
+
           return (
             <div className="mb-8 pb-8 border-b border-gray-200">
-              {/* Section heading — the "home page excluded" note moved out
-                  of here and into the Page row inline (see below) because
-                  the exclusion is specifically about the Page post type
-                  (WP is_front_page / is_home targets a Page). Keeping it
-                  in the section header made it read as if it applied to
-                  Posts too, which isn't the case. */}
               <h3 className="text-base font-semibold text-gray-900 leading-6 mb-2">
                 Enable On Content Types
               </h3>
@@ -368,62 +445,55 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                 below to add categories or URLs.
               </p>
 
-              {/* Explicit mt-6 to separate the table from the helper paragraph
-                  above (mb on the <p> alone wasn't enough — the table's border
-                  hugged the text). Header row uses py-3 for balance with the
-                  data rows below and a slightly darker bg-gray-100 so the
-                  column labels read as a distinct band. */}
+              {/* Primary group — always visible. Includes post, page, and
+                  anything currently enabled so unticking is always one
+                  click away without expanding a group. */}
               <div className="mt-6 rounded-md border border-gray-200 overflow-hidden">
                 <div className="grid grid-cols-[1fr_140px] items-center gap-4 px-4 py-3 bg-gray-100 border-b border-gray-200 text-[11px] uppercase tracking-wider font-semibold text-gray-600">
                   <span>Content Type</span>
                   <span className="text-center">Enabled</span>
                 </div>
-                {available.map((pt, idx) => (
-                  <div
-                    key={pt.slug}
-                    className={
-                      "grid grid-cols-[1fr_140px] items-center gap-4 px-4 py-3 text-sm text-gray-800 " +
-                      (idx < available.length - 1 ? "border-b border-gray-100 " : "")
-                    }
-                  >
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium capitalize">{pt.label}</span>
-                        {pt.slug === "post" && (
-                          <span className="text-[10px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-semibold">
-                            Recommended
-                          </span>
-                        )}
-                      </div>
-                      {/* Inline scope hint on the Page row only. The home-
-                          page hard guard (server-side is_front_page +
-                          is_home in player-injector.php) specifically
-                          affects Page-typed content, so surfacing the
-                          note here reads as "even if you tick this, X".
-                          Other content types don't have equivalent
-                          global-exclude scopes so no note on them. */}
-                      {pt.slug === "page" && (
-                        <span className="text-xs text-gray-500 leading-snug">
-                          Home page and blog archives are always excluded.
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex justify-center">
-                      <input
-                        type="checkbox"
-                        checked={!!enabledMap[pt.slug]}
-                        disabled={readOnly}
-                        onChange={(e) => toggleEnabled(pt.slug, e.target.checked)}
-                        className={
-                          "h-4 w-4 rounded " +
-                          (readOnly ? "cursor-default" : "cursor-pointer")
-                        }
-                        aria-label={`Enable player on ${pt.label}`}
-                      />
-                    </div>
-                  </div>
-                ))}
+                {primary.map((pt, idx) => renderRow(pt, idx === primary.length - 1))}
               </div>
+
+              {/* "Show more" — unticked article-shaped CPTs. Hidden by
+                  default because a fresh site with 10+ CPTs would look
+                  overwhelming; customer opens it when they actually want
+                  to enable one. */}
+              {moreTypes.length > 0 && (
+                <details className="mt-4 group">
+                  <summary className="cursor-pointer text-sm font-medium text-blue-700 hover:text-blue-900 select-none list-none flex items-center gap-1.5">
+                    <span className="transition-transform group-open:rotate-90">▸</span>
+                    <span>Show more content types ({moreTypes.length})</span>
+                  </summary>
+                  <div className="mt-3 rounded-md border border-gray-200 overflow-hidden">
+                    {moreTypes.map((pt, idx) => renderRow(pt, idx === moreTypes.length - 1))}
+                  </div>
+                </details>
+              )}
+
+              {/* Advanced — system / builder / template CPTs. Separate
+                  group so accidentally ticking `elementor_library` (which
+                  would inject the player into every template chunk) needs
+                  two intentional clicks. */}
+              {advancedTypes.length > 0 && (
+                <details className="mt-3 group">
+                  <summary className="cursor-pointer text-sm font-medium text-gray-600 hover:text-gray-800 select-none list-none flex items-center gap-1.5">
+                    <span className="transition-transform group-open:rotate-90">▸</span>
+                    <span>Show advanced / system content types ({advancedTypes.length})</span>
+                  </summary>
+                  <p className="mt-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 leading-snug">
+                    These are template, layout, or framework content types
+                    (e.g. Elementor library, block templates, WooCommerce
+                    orders). Enabling one will inject the player into
+                    non-article content. Only turn on if you're certain
+                    this content type holds real articles on your site.
+                  </p>
+                  <div className="mt-3 rounded-md border border-gray-200 overflow-hidden">
+                    {advancedTypes.map((pt, idx) => renderRow(pt, idx === advancedTypes.length - 1))}
+                  </div>
+                </details>
+              )}
             </div>
           );
         })()}

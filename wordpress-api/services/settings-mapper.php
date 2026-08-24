@@ -389,14 +389,56 @@ class Instaread_Settings_Mapper {
                 if (function_exists('get_post_types')) {
                     $types = get_post_types(['public' => true], 'objects');
                     if (is_array($types)) {
+                        // WP internal types that should NEVER appear as
+                        // player targets — attachments, revisions, nav
+                        // items. Silent-skip: no reason a customer would
+                        // want these visible at all.
+                        $hidden_slugs = ['attachment', 'revision', 'nav_menu_item'];
+                        // Builder / template / template-part CPTs. These
+                        // hold layout fragments (headers, footers, popups,
+                        // block templates, widget definitions) rather than
+                        // article content — injecting the player into them
+                        // would fire on every page as a stray artifact.
+                        // We mark them `isSystem: true` and the React UI
+                        // hides them under a collapsible "Advanced / System
+                        // content types" section so a curious customer CAN
+                        // still enable one, without them cluttering the
+                        // primary list.
+                        $system_slugs = [
+                            'wp_block', 'wp_template', 'wp_template_part',
+                            'wp_global_styles', 'wp_navigation',
+                            'wp_font_family', 'wp_font_face',
+                            'elementor_library', 'elementor_snippet',
+                            'elementskit_content', 'elementskit_template',
+                            'e-floating-buttons',
+                            'oxy_user_library', 'oxy_ct_template',
+                            'ct_template', 'ct_content_block',
+                            'divi_layout', 'et_pb_layout',
+                            'brizy_template', 'bricks_template',
+                            'jet-engine', 'jet_engine',
+                            'shop_order', 'shop_order_refund', 'shop_coupon',
+                            'product_variation',
+                            'ai1ec_event',
+                        ];
+                        $system_prefixes = ['elementor_', 'elementskit_', 'wp_', 'e-', 'oxy_', 'ct_', 'et_pb_', 'brizy_', 'bricks_', 'jet_', 'jet-'];
                         foreach ($types as $slug => $obj) {
-                            // Skip WP internals that shouldn't be player targets
-                            // (attachments are media library items; the rest are
-                            // hidden from post type queries by default).
-                            if (in_array($slug, ['attachment', 'revision', 'nav_menu_item'], true)) continue;
+                            if (in_array($slug, $hidden_slugs, true)) continue;
+                            $is_system = in_array($slug, $system_slugs, true);
+                            if (!$is_system) {
+                                foreach ($system_prefixes as $p) {
+                                    if (strpos($slug, $p) === 0) { $is_system = true; break; }
+                                }
+                            }
+                            // CPTs the site itself hid from the WP admin
+                            // UI (`show_ui=false`) are almost always
+                            // framework internals — treat as system.
+                            if (!$is_system && isset($obj->show_ui) && $obj->show_ui === false) {
+                                $is_system = true;
+                            }
                             $out[] = [
                                 'slug' => $slug,
                                 'label' => isset($obj->labels->singular_name) ? $obj->labels->singular_name : $slug,
+                                'isSystem' => $is_system,
                             ];
                         }
                     }
@@ -406,8 +448,8 @@ class Instaread_Settings_Mapper {
                 // absent (edge case: heavily-locked-down WP install).
                 if (empty($out)) {
                     $out = [
-                        ['slug' => 'post', 'label' => 'Post'],
-                        ['slug' => 'page', 'label' => 'Page'],
+                        ['slug' => 'post', 'label' => 'Post', 'isSystem' => false],
+                        ['slug' => 'page', 'label' => 'Page', 'isSystem' => false],
                     ];
                 }
                 return $out;

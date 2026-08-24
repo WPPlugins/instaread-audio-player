@@ -82,7 +82,7 @@ export interface FormData {
   // any CPTs). Used by ManagePosts.tsx to render one checkbox per available
   // type — so a site with WooCommerce sees a "Product" checkbox alongside
   // Post + Page. Never persisted; recomputed on every settings GET.
-  availablePostTypes?: { slug: string; label: string }[];
+  availablePostTypes?: { slug: string; label: string; isSystem?: boolean }[];
   partnerKey?: string;
   adsTxt?: string;
   adsTxtUrl?: string;
