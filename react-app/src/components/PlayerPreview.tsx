@@ -57,12 +57,22 @@ export default function PlayerPreview({
   const widgetClass =
     variant === "mobile" ? "instaread-widget-mobile" : "instaread-widget-desktop";
 
+  // Ad-free variant detection — slugs ending in `_ad_free` render with
+  // the shared component but hide the .parent-ad-container so the
+  // waveform extends full-width. The BASE slug (with the suffix
+  // stripped) picks the renderer + design CSS class, so all the
+  // is-compact / design-* rules below keep working unchanged.
+  const isAdFree = !!playerDesign && playerDesign.endsWith("_ad_free");
+  const baseSlug = isAdFree
+    ? playerDesign!.slice(0, -"_ad_free".length)
+    : playerDesign;
+
   // Treat compact as "is-compact" for the preview container
   // sizing rules in instaread-player.css (line 47 forces
   // `height: 146px !important` on ANY design that isn't marked is-compact
   // — that stretches V2's widget vertically and pushes the play button +
   // waves to the bottom of an oversized black rectangle).
-  const isCompact = playerDesign === "compact_player";
+  const isCompact = baseSlug === "compact_player";
 
   // V2 replaced the legacy compact_player. V2's inline styles are scoped
   // to .design-compact_player_v2 to keep them isolated from the ~60
@@ -70,9 +80,9 @@ export default function PlayerPreview({
   // the slug is compact_player, we override the wrapper class to
   // design-compact_player_v2 so V2's inline styles match.
   const designClass =
-    playerDesign === "compact_player"
+    baseSlug === "compact_player"
       ? "design-compact_player_v2"
-      : `design-${playerDesign ?? "acoustic_player"}`;
+      : `design-${baseSlug ?? "acoustic_player"}`;
 
   // CSS custom properties — drive all colors in the player HTML/CSS
   const cssVars = {
@@ -102,6 +112,7 @@ export default function PlayerPreview({
     isDark,
     controller,
     showAttribution: !!showAttribution,
+    isAdFree,
   };
 
   return (
@@ -148,13 +159,13 @@ export default function PlayerPreview({
         ) : (
           <div className="instaread-player-slot">
             <div
-              className={`instaread-audio-player ${designClass} ${isCompact ? "is-compact" : ""}`}
+              className={`instaread-audio-player ${designClass} ${isCompact ? "is-compact" : ""} ${isAdFree ? "is-ad-free" : ""}`}
               role="region"
               aria-label="Audio article player"
             >
-              {playerDesign === "compact_player" ? (
+              {baseSlug === "compact_player" ? (
                 <CompactV2Player {...playerProps} />
-              ) : playerDesign === "compact_acoustic_player" ? (
+              ) : baseSlug === "compact_acoustic_player" ? (
                 <CompactAcousticPlayer {...playerProps} />
               ) : (
                 <AcousticPlayer {...playerProps} />

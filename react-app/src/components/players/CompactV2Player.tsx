@@ -38,6 +38,7 @@ export function CompactV2Player({
     isDark,
     controller,
     showAttribution,
+    isAdFree,
 }: PlayerDesignProps) {
     const playState = controller?.playState ?? 'idle';
     const progress = controller?.progress ?? 0;
@@ -508,24 +509,28 @@ export function CompactV2Player({
                 CSS (parent-ad-container width:52%) and the mobile center-align
                 rule both apply. NO .advertisementText row: legacy compact
                 doesn't show one and the 78.4px widget has no vertical
-                headroom for it — matches the customer's reference. */}
-            <div className="parent-ad-container">
-                <div className="widget-ads-container" id="widget-ads-container">
-                    <div className="widget-ad-container pointer">
-                        <div className="widget-ad-inner-container" id="widget-ad-inner-container">
-                            <div className="default-instaread-ad-container" id="default-instaread-ad-container" style={{ display: 'none' }}>
-                                <a className="provider-primary">
-                                    <img
-                                        className="instaread-logo"
-                                        src={WHITE_LOGO}
-                                        alt="Instaread Logo"
-                                    />
-                                </a>
+                headroom for it — matches the customer's reference.
+                Ad-free variant drops the whole block; the waves above
+                (via the .audioPrimaryWaves flex slot) reclaim the space. */}
+            {!isAdFree && (
+                <div className="parent-ad-container">
+                    <div className="widget-ads-container" id="widget-ads-container">
+                        <div className="widget-ad-container pointer">
+                            <div className="widget-ad-inner-container" id="widget-ad-inner-container">
+                                <div className="default-instaread-ad-container" id="default-instaread-ad-container" style={{ display: 'none' }}>
+                                    <a className="provider-primary">
+                                        <img
+                                            className="instaread-logo"
+                                            src={WHITE_LOGO}
+                                            alt="Instaread Logo"
+                                        />
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

@@ -24,6 +24,7 @@ export function CompactAcousticPlayer({
   isDark,
   controller,
   showAttribution,
+  isAdFree,
 }: PlayerDesignProps) {
   const isMobile = widgetClass === 'instaread-widget-mobile';
   const playState = controller?.playState ?? 'idle';
@@ -191,8 +192,14 @@ export function CompactAcousticPlayer({
         )}
       </div>
 
-      {/* Ad section */}
-      <div className="parent-ad-container">
+      {/* Ad section — dropped entirely for ad-free variants so the
+          waveform above extends full-width (its flex container
+          reclaims the ad column's space automatically). The mobile
+          layout's "Sponsored By" attribution logo also lives inside
+          this block, so ad-free suppresses that too — attribution
+          moves to the caller's opt-in slot if needed. */}
+      {!isAdFree && (
+        <div className="parent-ad-container">
         {isMobile ? (
           /* Mobile: ad first, then Sponsored By + logo below (JSP .logo div pattern) */
           <>
@@ -235,7 +242,8 @@ export function CompactAcousticPlayer({
             </div>
           </>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

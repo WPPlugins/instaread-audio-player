@@ -1,6 +1,6 @@
 import { PlayerConfigurationProps } from "@/types";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PLAYER_WAVEFORM_PLAYED_DEFAULT,
   PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
@@ -35,6 +35,100 @@ export default function PlayerConfiguration({
   // player.
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  // Ad-free design detection. Slug convention: `<baseslug>_ad_free`.
+  // Consequences in this component:
+  //   - Display-ads checkbox is DISABLED and forced-off while an ad-free
+  //     design is selected — the layout literally has no ad slot to
+  //     render into, so this is a hard constraint. Locking it off
+  //     prevents customer confusion of "ticked but nothing appears".
+  //   - In-stream audio ads (pre-roll) stays user-toggleable — the audio
+  //     stream is orthogonal to the visual layout. Some customers want
+  //     ad-free VISUALS while still monetizing the audio pre-roll.
+  //   - When the customer picks an ad-free design (first-time switch),
+  //     we auto-flip BOTH toggles off. Audio-ads can be re-enabled
+  //     afterwards. Display-ads cannot.
+  const isAdFreeDesign =
+    !!formData.playerDesign && formData.playerDesign.endsWith("_ad_free");
+
+  // First-visit auto-off for in-stream audio ads under an ad-free design.
+  // The `handlePlayerDesignChange` handler below flips voiceAds off on the
+  // ACT of switching TO an ad-free design. But if the customer saved
+  // ad-free previously with voiceAds=true (or Instaread admin toggled it
+  // on server-side), a page reload lands here with voiceAds still true.
+  // This effect flips it off once per (design, session) so the default for
+  // an ad-free layout is "no audio ads either" — then the customer is
+  // free to re-check the box (we track the design slug we already flipped
+  // against, so a manual re-enable won't be undone on next render).
+  const autoFlippedForDesignRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (autoFlippedForDesignRef.current === formData.playerDesign) return;
+    autoFlippedForDesignRef.current = formData.playerDesign;
+    if (isAdFreeDesign) {
+      // Ad-free layout: default voiceAds OFF. Customer can re-tick.
+      if (formData.voiceAds) {
+        onInputChange({
+          target: { name: "voiceAds", type: "checkbox", checked: false },
+        } as any);
+      }
+    } else {
+      // Non-ad-free layout: voiceAds should be ON by default. If the
+      // saved state has it OFF (usually a stale value left over from a
+      // prior ad-free session that was later switched back), restore it.
+      // Customer can uncheck afterwards; the ref prevents us from
+      // clobbering that on the next render.
+      if (!formData.voiceAds) {
+        onInputChange({
+          target: { name: "voiceAds", type: "checkbox", checked: true },
+        } as any);
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.playerDesign, isAdFreeDesign]);
+
+  // Wrap the parent's onPlayerDesignChange so we can also flip the two
+  // ad flags off when the new slug is ad-free. Only fires on the actual
+  // change (not on every render), so we don't clobber the customer's
+  // subsequent re-enable of voiceAds.
+  const handlePlayerDesignChange = (newSlug: string) => {
+    const wasAdFree =
+      !!formData.playerDesign && formData.playerDesign.endsWith("_ad_free");
+    const willBeAdFree = !!newSlug && newSlug.endsWith("_ad_free");
+    onPlayerDesignChange(newSlug);
+    if (willBeAdFree && !wasAdFree) {
+      // Switching INTO an ad-free variant — turn both flags off. Display
+      // ads become impossible (no ad slot in the layout) so the toggle
+      // hard-locks off; audio ads default to off but the customer can
+      // re-tick to keep pre-roll monetization.
+      if (formData.displayAds) {
+        onInputChange({
+          target: { name: "displayAds", type: "checkbox", checked: false },
+        } as any);
+      }
+      if (formData.voiceAds) {
+        onInputChange({
+          target: { name: "voiceAds", type: "checkbox", checked: false },
+        } as any);
+      }
+    } else if (!willBeAdFree && wasAdFree) {
+      // Switching OUT of an ad-free variant back to a normal design.
+      // Restore the ad defaults so the customer isn't left in a
+      // confusing "acoustic_player with everything off" state that only
+      // happened because a prior ad-free session flipped them.
+      // Fresh-install default is both ON (Register.tsx voiceAds:true,
+      // displayAds:true), so mirror that here.
+      if (!formData.displayAds) {
+        onInputChange({
+          target: { name: "displayAds", type: "checkbox", checked: true },
+        } as any);
+      }
+      if (!formData.voiceAds) {
+        onInputChange({
+          target: { name: "voiceAds", type: "checkbox", checked: true },
+        } as any);
+      }
+    }
+  };
+
   return (
     <div className="bg-white border border-gray-200 rounded">
       <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
@@ -58,28 +152,44 @@ export default function PlayerConfiguration({
           <div className="col-span-8">
             <Select
               value={formData.playerDesign}
-              onValueChange={onPlayerDesignChange}
+              onValueChange={handlePlayerDesignChange}
               disabled={readOnly || loading}
             >
-              <SelectTrigger>
+              <SelectTrigger className="cursor-pointer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {loading ? (
                   <SelectItem value="loading" disabled>Loading designs...</SelectItem>
                 ) : (
-                  designs.map((design) => (
-                    <SelectItem key={design.slug} value={design.slug}>
-                      <span className="flex items-center gap-2">
-                        {design.name}
-                        {design.slug === "acoustic_player" && (
-                          <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded font-medium ml-2">
-                            Recommended
-                          </span>
-                        )}
-                      </span>
-                    </SelectItem>
-                  ))
+                  designs.map((design) => {
+                    const isSelected = design.slug === formData.playerDesign;
+                    return (
+                      <SelectItem
+                        key={design.slug}
+                        value={design.slug}
+                        className={`cursor-pointer ${
+                          isSelected
+                            ? "bg-blue-50 font-semibold text-blue-900 data-[highlighted]:bg-blue-100"
+                            : ""
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {design.name}
+                          {design.slug === "acoustic_player" && (
+                            <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded font-medium ml-2">
+                              Recommended
+                            </span>
+                          )}
+                          {isSelected && (
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-medium ml-2">
+                              Currently selected
+                            </span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    );
+                  })
                 )}
               </SelectContent>
             </Select>
@@ -552,8 +662,12 @@ export default function PlayerConfiguration({
             <div className="flex items-start space-x-3">
               <Checkbox
                 id="displayAds"
-                checked={formData.displayAds}
+                // When an ad-free design is selected we force this OFF
+                // and lock it. The design literally has no ad slot to
+                // render into, so a checked value here would be a lie.
+                checked={isAdFreeDesign ? false : formData.displayAds}
                 onCheckedChange={(checked) => {
+                  if (isAdFreeDesign) return; // hard-locked while ad-free design is active
                   onInputChange({
                     target: { name: "displayAds", type: "checkbox", checked },
                   } as any);
@@ -566,11 +680,21 @@ export default function PlayerConfiguration({
                   Display visual ads
                 </label>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  To disable display ads, please <Link to="/contact" className="text-[#484444] hover:underline">contact us</Link>.
+                  {isAdFreeDesign ? (
+                    <>
+                      Not available on the selected ad-free design.
+                      Pick a design without <em>(Ad-Free)</em> in the name
+                      to enable visual ads.
+                    </>
+                  ) : (
+                    <>
+                      To disable display ads, please <Link to="/contact" className="text-[#484444] hover:underline">contact us</Link>.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex items-start space-x-3">
               <Checkbox
                 id="voiceAds"
                 checked={formData.voiceAds}
@@ -580,10 +704,21 @@ export default function PlayerConfiguration({
                   } as any);
                 }}
                 disabled={readOnly}
+                className="mt-0.5 cursor-pointer"
               />
-              <label htmlFor="voiceAds" className="text-sm text-gray-700 cursor-pointer">
-                In-stream audio ads
-              </label>
+              <div className="flex flex-col">
+                <label htmlFor="voiceAds" className="text-sm text-gray-700 cursor-pointer">
+                  In-stream audio ads
+                </label>
+                {isAdFreeDesign && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    The selected ad-free design hides visual ads only —
+                    you can still monetize the audio stream with an
+                    in-stream pre-roll. Uncheck here to make the player
+                    fully ad-free (audio and visual).
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>

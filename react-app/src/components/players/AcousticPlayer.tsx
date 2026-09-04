@@ -11,6 +11,18 @@ export interface PlayerDesignProps {
   isDark: boolean;
   controller?: AudioPreviewController;
   showAttribution?: boolean;
+  /**
+   * Ad-free variant. When true the `.parent-ad-container` (display-ad
+   * sponsored block + advertisementText row) is dropped from the DOM
+   * entirely. The waveform naturally extends to fill the freed
+   * horizontal space because the outer `.instaread-audio-player`
+   * uses flexbox — no width math needed here.
+   *
+   * Wired from PlayerPreview.tsx when the customer picks a design
+   * slug ending in `_ad_free` (compact_player_ad_free,
+   * acoustic_player_ad_free, compact_acoustic_player_ad_free).
+   */
+  isAdFree?: boolean;
 }
 
 const GREY_LOGO = 'https://player.instaread.co/images/instaread_logo_grey.svg';
@@ -34,6 +46,7 @@ export function AcousticPlayer({
   isDark,
   controller,
   showAttribution,
+  isAdFree,
 }: PlayerDesignProps) {
   const playState = controller?.playState ?? 'idle';
   const progress = controller?.progress ?? 0;
@@ -200,25 +213,28 @@ export function AcousticPlayer({
         )}
       </div>
 
-      {/* Ad section */}
-      <div className="parent-ad-container">
-        <div className="advertisementText">{advertisementText}</div>
-        <div className="widget-ads-container" id="widget-ads-container">
-          <div className="widget-ad-container pointer">
-            <div className="widget-ad-inner-container" id="widget-ad-inner-container">
-              <div className="default-instaread-ad-container" id="default-instaread-ad-container" style={{ display: 'none' }}>
-                <a className="provider-primary">
-                  <img
-                    className="instaread-logo"
-                    src={WHITE_LOGO}
-                    alt="Instaread Logo"
-                  />
-                </a>
+      {/* Ad section — dropped entirely for ad-free variants so the
+          waveform extends full-width via the outer flex container. */}
+      {!isAdFree && (
+        <div className="parent-ad-container">
+          <div className="advertisementText">{advertisementText}</div>
+          <div className="widget-ads-container" id="widget-ads-container">
+            <div className="widget-ad-container pointer">
+              <div className="widget-ad-inner-container" id="widget-ad-inner-container">
+                <div className="default-instaread-ad-container" id="default-instaread-ad-container" style={{ display: 'none' }}>
+                  <a className="provider-primary">
+                    <img
+                      className="instaread-logo"
+                      src={WHITE_LOGO}
+                      alt="Instaread Logo"
+                    />
+                  </a>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

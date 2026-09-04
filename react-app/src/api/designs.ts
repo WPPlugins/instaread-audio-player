@@ -20,6 +20,12 @@ export const MOCK_DESIGNS: Design[] = [
     { id: 1, name: "Compact Player", slug: "compact_player" },
     { id: 2, name: "Acoustic Player", slug: "acoustic_player" },
     { id: 3, name: "Compact Acoustic Player", slug: "compact_acoustic_player" },
+    // 2026-09-04: ad-free variants (compact_player_ad_free id=34,
+    // acoustic_player_ad_free id=35) live in audio_player_designs now
+    // and reach the picker via the API. Kept here only as an offline
+    // fallback for when the designs endpoint is unreachable.
+    { id: 34, name: "Compact Player (Ad-Free)", slug: "compact_player_ad_free" },
+    { id: 35, name: "Acoustic Player (Ad-Free)", slug: "acoustic_player_ad_free" },
 ];
 
 /**
@@ -30,8 +36,12 @@ export const MOCK_DESIGNS: Design[] = [
  * return the design naturally and the fallback merge becomes a no-op.
  *
  * REMOVE the slug from this list as soon as the DB row is added.
+ *
+ * Currently empty — all in-app designs have live DB rows in
+ * audio_player_designs. Add a slug here only while a new design ships
+ * in the React app before its DB migration.
  */
-const PREVIEW_ONLY_SLUGS = new Set<string>();
+const PREVIEW_ONLY_SLUGS = new Set<string>([]);
 
 export function getMockDesigns(): Design[] {
     return [...MOCK_DESIGNS];

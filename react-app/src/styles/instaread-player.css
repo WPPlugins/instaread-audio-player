@@ -1347,3 +1347,67 @@
     max-width: calc(100% - 40px) !important;
   }
 }
+
+/* ============================================================
+ * Ad-free variants (2026-09-04)
+ * ------------------------------------------------------------
+ * PlayerPreview.tsx marks the outer .instaread-audio-player with the
+ * .is-ad-free class when the customer picked a design slug ending in
+ * `_ad_free`. The individual player components (AcousticPlayer,
+ * CompactV2Player, CompactAcousticPlayer) already drop the
+ * .parent-ad-container from the DOM when isAdFree=true, but many rules
+ * in this file scope the .widget-audio-container width against the ad
+ * block sitting next to it (e.g. line ~200/614/786). With the ad block
+ * gone that leaves the widget stuck at its old narrow width — the
+ * customer sees ad-free BUT the waveform doesn't extend to fill the
+ * freed horizontal space.
+ *
+ * Overrides below force the widget-audio-container to consume 100% of
+ * the .instaread-audio-player width on both desktop and mobile, for all
+ * three ad-free variants. Also hides .parent-ad-container defensively
+ * in case a caller renders one anyway.
+ * ============================================================ */
+
+.instaread-audio-player.is-ad-free .widget-audio-container,
+.instaread-audio-player.is-ad-free #widget-audio-container {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.instaread-audio-player.is-ad-free .instaread-widget-desktop .widget-audio-container,
+.instaread-audio-player.is-ad-free .instaread-widget-desktop #widget-audio-container,
+.instaread-audio-player.is-ad-free .instaread-widget-mobile .widget-audio-container,
+.instaread-audio-player.is-ad-free .instaread-widget-mobile #widget-audio-container {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.instaread-audio-player.is-ad-free .parent-ad-container {
+  display: none !important;
+}
+
+/* Mobile preview shrink: default preview-mobile-container pins
+   .instaread-audio-player at 218.4px so the ad column has room. With
+   the ad column removed, that height leaves a big empty band below the
+   waves. Force mobile === desktop heights for ad-free variants, per
+   partner contract (heights should not diverge across breakpoints).
+   compact_acoustic desktop=144, others=146 to match desktop rules
+   above (line 78 + 47). */
+.preview-mobile-container .instaread-audio-player.is-ad-free {
+  height: 146px !important;
+  min-height: 146px !important;
+}
+
+.preview-mobile-container .instaread-audio-player.is-ad-free.design-compact_player_v2 {
+  height: 144px !important;
+  min-height: 144px !important;
+}
+
+/* Also collapse the design-specific mobile-only overrides on the inner
+   widget (compact_acoustic sets .instaread-widget-mobile height=186.4px
+   at line ~95). Ad-free reclaims that vertical space too. */
+.instaread-audio-player.is-ad-free .instaread-widget-mobile {
+  height: auto !important;
+  min-height: 0 !important;
+}
+

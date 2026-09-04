@@ -191,57 +191,48 @@ export default function Register() {
     // Checkbox handling needs type assertion or checking the specific property
     const checked = (e.target as HTMLInputElement).checked;
 
-    // Create new form data object
-    let newFormData = {
-      ...formData,
-      [name]: type === "checkbox" ? checked : value,
-    };
-
-    // Auto-derive waveform colors from the primary brand color (2026-08-18
-    // product spec — two-tone look):
-    //   - PLAYED wave    → primary color as-is (the branded bar).
-    //   - UNPLAYED wave  → a LIGHTER shade of primary via suggestWaveformTint.
-    // On fresh install: played wave = PLAYER_WAVEFORM_PLAYED_DEFAULT
-    // (matches Player Color), unplayed wave = PLAYER_WAVEFORM_UNPLAYED_DEFAULT
-    // (its 50% white-blend tint). Both sourced from constants.ts.
-    // Auto-derive stays on until the user manually edits either wave,
-    // then the link breaks so subsequent primary picks stop overwriting
-    // their choice.
-    if (name === "playerColour" && typeof value === "string") {
-      // Default to true for legacy settings missing the flag (back-compat).
-      const stillAuto = formData.waveformAutoDerived !== false;
-      if (stillAuto) {
-        const tint = suggestWaveformTint(value);
-        newFormData.waveformPlayedColor = value;
-        if (tint) newFormData.waveformUnplayedColor = tint;
-        newFormData.waveformAutoDerived = true;
-      }
-    }
-    // User manually edited a waveform field — break the link.
-    if (name === "waveformPlayedColor" || name === "waveformUnplayedColor") {
-      newFormData.waveformAutoDerived = false;
-    }
-
-    // LOGIC: Auto-populate Disclaimer Text when enabled or websiteName changes
-    if ((name === 'disclaimerEnabled' && checked) || (name === 'websiteName' && newFormData.disclaimerEnabled)) {
-      const siteNameStr = newFormData.websiteName && newFormData.websiteName.trim() !== "" ? newFormData.websiteName : "This website";
-      const defaultText = `${siteNameStr} offers audio versions of articles using Instaread. Some words may be mispronounced.`;
-
-      // If toggled on, auto-populate if empty
-      if (name === 'disclaimerEnabled' && checked && (!newFormData.disclaimerText || newFormData.disclaimerText.trim() === "")) {
-        newFormData.disclaimerText = defaultText;
-      }
-      // If websiteName changed, update if the current text matches a "default-like" pattern
-      else if (name === 'websiteName' && newFormData.disclaimerText) {
-        // Check if it looks like a default disclaimer (contains the core phrase)
-        const isDefaultish = newFormData.disclaimerText.includes("offers audio versions of articles using Instaread. Some words may be mispronounced.");
-        if (isDefaultish) {
-          newFormData.disclaimerText = defaultText;
+    // Functional setState is critical here: callers (e.g.
+    // PlayerConfiguration.handlePlayerDesignChange) may fire multiple
+    // handleChange invocations in the same tick — toggling voiceAds and
+    // displayAds right after a design switch. If we set state from a
+    // closed-over `formData` spread, each call overwrites the previous
+    // one (design change gets clobbered by the ad-flag flips). Applying
+    // the delta (name → derived value) onto the previous state via the
+    // updater form makes them chain correctly.
+    setFormData((prev: any) => {
+      const merged: any = {
+        ...prev,
+        [name]: type === "checkbox" ? checked : value,
+      };
+      // Re-run the same auto-derive rules against the FRESH prev so the
+      // computed side-effects (waveform tint, disclaimer text, autoderived
+      // flag) don't get lost when this update chains with sibling ones.
+      if (name === "playerColour" && typeof value === "string") {
+        const stillAuto = prev.waveformAutoDerived !== false;
+        if (stillAuto) {
+          const tint = suggestWaveformTint(value);
+          merged.waveformPlayedColor = value;
+          if (tint) merged.waveformUnplayedColor = tint;
+          merged.waveformAutoDerived = true;
         }
       }
-    }
-
-    setFormData(newFormData);
+      if (name === "waveformPlayedColor" || name === "waveformUnplayedColor") {
+        merged.waveformAutoDerived = false;
+      }
+      if ((name === 'disclaimerEnabled' && checked) || (name === 'websiteName' && merged.disclaimerEnabled)) {
+        const siteNameStr = merged.websiteName && merged.websiteName.trim() !== "" ? merged.websiteName : "This website";
+        const defaultText = `${siteNameStr} offers audio versions of articles using Instaread. Some words may be mispronounced.`;
+        if (name === 'disclaimerEnabled' && checked && (!merged.disclaimerText || merged.disclaimerText.trim() === "")) {
+          merged.disclaimerText = defaultText;
+        } else if (name === 'websiteName' && merged.disclaimerText) {
+          const isDefaultish = merged.disclaimerText.includes("offers audio versions of articles using Instaread. Some words may be mispronounced.");
+          if (isDefaultish) {
+            merged.disclaimerText = defaultText;
+          }
+        }
+      }
+      return merged;
+    });
 
     // Clear error for this field when user types
     if (validationErrors[name as keyof typeof validationErrors]) {
@@ -613,7 +604,16 @@ export default function Register() {
             formData={formData}
             playerUrl={playerUrl}
             onPlayerDesignChange={(value) => {
-              setFormData({ ...formData, playerDesign: value as FormData["playerDesign"] });
+              // Functional setState is required: PlayerConfiguration may
+              // fire onInputChange calls immediately after this (to auto-
+              // flip displayAds/voiceAds on an ad-free switch). If both
+              // callbacks read the CLOSED-OVER `formData` via a spread,
+              // the second call clobbers the first — the design change is
+              // lost and the dropdown appears to do nothing on first click.
+              setFormData((prev: any) => ({
+                ...prev,
+                playerDesign: value as FormData["playerDesign"],
+              }));
             }}
             onInputChange={handleChange}
           />
