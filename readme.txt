@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.14
+Stable tag: 1.2.15
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.15 =
+* Internal: improved compatibility with sites using inline newsletter or popup blocks so the audio player renders only in the article body.
+
 = 1.2.14 =
 * Adds two ad-free player design options to the picker (Compact Player (Ad-Free) and Acoustic Player (Ad-Free)) for sites choosing to remove the visual ad slot; the audio pre-roll remains toggleable. Also improves the design-picker responsiveness so a design change applies on the first click, and adds clearer selected-state indicators inside the picker menu.
 
@@ -302,6 +305,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.15 =
+Safe upgrade; no configuration changes required. Existing settings are preserved.
 
 = 1.2.14 =
 Safe upgrade; no configuration changes required. Existing settings are preserved and no partner will see a design change unless the admin explicitly picks one of the new options.
