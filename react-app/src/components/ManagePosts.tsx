@@ -98,6 +98,12 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
   const [availableCategories, setAvailableCategories] = useState<{ id: number, name: string, slug: string }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
 
+  // Confirmation dialog for the "Disable everywhere" button (2026-09-16).
+  // Bulk-untick is destructive-feeling — the customer loses their per-type
+  // ticks in one click — so we gate it behind a modal. "Enable everywhere"
+  // has no confirm because it's an obviously reversible additive action.
+  const [disableAllOpen, setDisableAllOpen] = useState(false);
+
   // Fetch categories
   useEffect(() => {
     const fetchCategories = async () => {
@@ -317,17 +323,80 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     return "Selected Content Types";
   })();
 
+  // "Player is off" is now derived from the content-type map (see Option A
+  // 2026-09-16). If every enabled_post_types value is false, the player
+  // renders nowhere — that IS the customer's off state. No separate
+  // showAudioComingSoon master toggle exists any more; both server-side
+  // gates and admin visibility read from enabled_post_types.
+  const enabledMapForBanner = formData.enabledPostTypes || { post: true };
+  const nothingEnabled =
+    Object.keys(enabledMapForBanner).length > 0 &&
+    !Object.values(enabledMapForBanner).some(Boolean);
+
   return (
     <div className="bg-white border border-gray-200 rounded">
-      {/* Header — renamed 2026-08-21 from "Manage Posts" → "Manage Content"
-          now that Pages and CPTs are supported. Internal formData.managePosts
-          key is unchanged (breaking-change would ripple through Studio DTOs). */}
-      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-        <h2 className="text-sm font-semibold text-gray-900">Manage Content</h2>
+      {/* Header — renamed 2026-09-16 from "Manage Content" → "Content Coverage".
+          "Manage Content" (the 2026-08-21 rename from the original "Manage Posts")
+          conflated "audio on/off" with "which templates & posts" once we added
+          Pages and CPTs. "Content Coverage" reads as one clear axis: what
+          content the audio player covers, sitewide. Internal formData.managePosts
+          key stays unchanged (breaking-change would ripple through Studio DTOs). */}
+      <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-gray-900">Content Coverage</h2>
+        {/* Status pill: mirrors "is the player anywhere right now?" — quick
+            reassurance so the customer sees whether their current selection
+            leaves the player On or Off across the site. */}
+        <span
+          className={
+            (nothingEnabled
+              ? "bg-gray-200 text-gray-600"
+              : "bg-emerald-100 text-emerald-700") +
+            " text-[10px] uppercase tracking-wide px-2 py-0.5 rounded font-semibold"
+          }
+          title={
+            nothingEnabled
+              ? "No content type is enabled — the audio player is off across your site."
+              : "One or more content types are enabled — the audio player is showing."
+          }
+        >
+          {nothingEnabled ? "Player Off" : "Player On"}
+        </span>
       </div>
 
       {/* Content */}
       <div className="p-6">
+        {/* "Player Off" helper banner — only rendered when every content type
+            is unticked. Guides the customer that this IS the intentional
+            off state (no accidental broken-plugin appearance) and shows the
+            fastest path back on. Kept out of the way once anything is ticked. */}
+        {nothingEnabled && (
+          <div className="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="h-5 w-5 text-amber-600 shrink-0 mt-0.5"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            <div className="flex-1 text-sm">
+              <p className="font-medium text-amber-900">
+                The audio player is currently off across your site.
+              </p>
+              <p className="text-amber-800 mt-0.5">
+                No content type is enabled below, so no post or page will render the player.
+                To turn it back on, tick at least one content type (Post is the most common
+                starting point).
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Enable On Content Types (2026-08-21). Single-column checkbox
             table — one row per public post type discovered on the site.
             Ticked types get the player slot; unticked types skip injection
@@ -348,12 +417,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
           const toggleEnabled = (slug: string, on: boolean) => {
             if (readOnly) return;
             const next = { ...enabledMap, [slug]: on };
-            // Guardrail: never let the admin unset every type — the site
-            // would emit no player anywhere and it looks like the plugin
-            // is broken. Force `post` back to true if the resulting map
-            // has no enabled entries.
-            const anyOn = Object.values(next).some(Boolean);
-            if (!anyOn) next.post = true;
+            // Guardrail removed 2026-09-16 (Option A). Unchecking every type
+            // is now the customer's off-switch — the whole page renders a
+            // "Player Off" banner + pill, and the server-side injector's
+            // enabled_post_types gate returns no player anywhere. Previously
+            // we force-re-enabled `post` when the map went empty; that
+            // silently overrode the customer's intent and left them without
+            // an off-state affordance (Jon at Reverse Wine Snob 2026-09-16).
             if (onEnabledPostTypesChange) onEnabledPostTypesChange(next);
           };
 
@@ -434,6 +504,30 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
             </div>
           );
 
+          // Bulk-action helpers (2026-09-16). Given many customers have 5–10
+          // CPTs registered, a per-checkbox off/on click loop is friction.
+          // These two buttons collapse the loop into one action. "Enable
+          // everywhere" fires without confirmation because it is additive
+          // and instantly reversible per-row. "Disable everywhere" opens a
+          // confirm dialog because it is a whole-site off state.
+          const anyEnabled = Object.values(enabledMap).some(Boolean);
+          const allEnabled =
+            available.length > 0 &&
+            available.every((pt) => enabledMap[pt.slug] === true);
+          const applyEnableAll = () => {
+            if (readOnly) return;
+            const next: Record<string, boolean> = { ...enabledMap };
+            available.forEach((pt) => { next[pt.slug] = true; });
+            if (onEnabledPostTypesChange) onEnabledPostTypesChange(next);
+          };
+          const applyDisableAll = () => {
+            if (readOnly) return;
+            const next: Record<string, boolean> = { ...enabledMap };
+            Object.keys(next).forEach((k) => { next[k] = false; });
+            available.forEach((pt) => { next[pt.slug] = false; });
+            if (onEnabledPostTypesChange) onEnabledPostTypesChange(next);
+          };
+
           return (
             <div className="mb-8 pb-8 border-b border-gray-200">
               <h3 className="text-base font-semibold text-gray-900 leading-6 mb-2">
@@ -445,6 +539,44 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                 below to add categories or URLs.
               </p>
 
+              {/* Confirm dialog for the destructive bulk-untick action. Not a
+                  UI-library modal because ManagePosts is used both inside and
+                  outside the Instaread admin shell — a self-contained overlay
+                  keeps the component drop-in wherever it's mounted. */}
+              {disableAllOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+                  <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+                    <h4 className="text-base font-semibold text-gray-900 mb-2">
+                      Turn the audio player off?
+                    </h4>
+                    <p className="text-sm text-gray-600 mb-6">
+                      This will untick every content type and stop the audio player from
+                      rendering on any post or page across your entire site. You can turn
+                      it back on any time by ticking one or more content types.
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDisableAllOpen(false)}
+                        className="cursor-pointer px-4 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyDisableAll();
+                          setDisableAllOpen(false);
+                        }}
+                        className="cursor-pointer px-4 py-2 text-sm font-medium rounded-md bg-rose-600 text-white hover:bg-rose-700"
+                      >
+                        Yes, turn player off
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Primary group — always visible. Includes post, page, and
                   anything currently enabled so unticking is always one
                   click away without expanding a group. */}
@@ -455,6 +587,46 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                 </div>
                 {primary.map((pt, idx) => renderRow(pt, idx === primary.length - 1))}
               </div>
+
+              {/* Bulk-action row — sits directly UNDER the content-type
+                  table so it reads as a shortcut FOR the list above.
+                  Button + one-line helper on the same row keeps vertical
+                  space tight; either row is hidden when its action would
+                  be a no-op. */}
+              {(!allEnabled || anyEnabled) && (
+                <div className="mt-3 flex flex-col gap-2">
+                  {!allEnabled && (
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={applyEnableAll}
+                        disabled={readOnly}
+                        className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        Tick all content types
+                      </button>
+                      <span className="text-xs text-gray-500">
+                        Turns the player on for every content type in the list above.
+                      </span>
+                    </div>
+                  )}
+                  {anyEnabled && (
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setDisableAllOpen(true)}
+                        disabled={readOnly}
+                        className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-md border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        Turn player off site-wide
+                      </button>
+                      <span className="text-xs text-gray-500">
+                        Unticks everything so the player stops showing. You can re-tick any time.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* "Show more" — unticked article-shaped CPTs. Hidden by
                   default because a fresh site with 10+ CPTs would look

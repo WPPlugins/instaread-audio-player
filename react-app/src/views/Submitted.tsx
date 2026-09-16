@@ -25,6 +25,15 @@ export default function Submitted() {
   const [adsTxtContent, setAdsTxtContent] = useState<string>('');
   const [showAdsModal, setShowAdsModal] = useState<boolean>(false);
   const [adsCopyStatus, setAdsCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  // Ad-free design detection. Convention: any design slug ending in `_ad_free`
+  // means the customer will NOT run ads through us — so the ads.txt status
+  // banner, "View Ads.txt Content" button, and the ads.txt modal must not
+  // render. Same predicate used in PlayerConfiguration.tsx. Defaults to false
+  // (ads flow) until the sync response tells us otherwise; a subsequent
+  // localStorage fallback is applied in checkStatusAndSync so a customer
+  // reloading Submitted before the sync completes still gets the right UI
+  // when their choice from Register is still fresh in localStorage.
+  const [isAdFreeDesign, setIsAdFreeDesign] = useState<boolean>(false);
 
   const verifyAdsTxt = async (websiteUrl: string, expectedContent: string) => {
     if (!websiteUrl || !expectedContent) return;
@@ -63,8 +72,21 @@ export default function Submitted() {
       const text = result.content as string;
       const normalizeStr = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 
-      const ourLines = expectedContent.split('\n').map((l: string) => normalizeStr(l)).filter((l: string) => l.length > 0);
-      const theirLines = text.split('\n').map((l: string) => normalizeStr(l)).filter((l: string) => l.length > 0);
+      // Only compare real ad-partner lines. Comment-only lines (starting with #)
+      // are cosmetic — the IAB ads.txt spec does not require them, and services
+      // like Ezoic's AdsTxtManager strip section-header comments when they
+      // publish the file (verified 2026-09-16 on heritagedaily). Including
+      // them in the diff produced false-negative "missing entries" warnings
+      // for every partner routed through such a service, even when every
+      // actual ad-partner line was correctly present.
+      const ourLines = expectedContent
+        .split('\n')
+        .map((l: string) => normalizeStr(l))
+        .filter((l: string) => l.length > 0 && !l.startsWith('#'));
+      const theirLines = text
+        .split('\n')
+        .map((l: string) => normalizeStr(l))
+        .filter((l: string) => l.length > 0 && !l.startsWith('#'));
 
       const allFound = ourLines.every(line => {
         const found = theirLines.includes(line);
@@ -176,21 +198,42 @@ export default function Submitted() {
         console.log('[Submitted] websiteUrl from settings:', websiteUrl);
         console.log('[Submitted] result:', result);
 
+        // Design slug (camelCase from settings-mapper.php, snake_case fallback
+        // to survive older sync payloads). Determines whether the customer is
+        // on an ad-free design and therefore should NOT see any ads.txt UI.
+        let designSlug: string | undefined =
+          result.settings?.playerDesign ||
+          result.settings?.player_design ||
+          result.settings?.playerType ||
+          result.settings?.player_type;
+
         // Fallback: If not in settings, try to grab it from the registration formData in localStorage
-        if (!websiteUrl) {
+        if (!websiteUrl || !designSlug) {
           try {
             const storedData = localStorage.getItem('instaread_registration_data');
             if (storedData) {
               const parsedData = JSON.parse(storedData);
-              websiteUrl = parsedData.websiteUrl;
-              console.log('[Submitted] Fallback: using websiteUrl from localStorage formData:', websiteUrl);
+              if (!websiteUrl) {
+                websiteUrl = parsedData.websiteUrl;
+                console.log('[Submitted] Fallback: using websiteUrl from localStorage formData:', websiteUrl);
+              }
+              if (!designSlug) {
+                designSlug = parsedData.playerDesign || parsedData.player_design;
+              }
             }
           } catch (err) {
             console.error('[Submitted] Failed to read localStorage for formData', err);
           }
         }
 
-        if (websiteUrl) {
+        const adFree = !!designSlug && designSlug.endsWith('_ad_free');
+        setIsAdFreeDesign(adFree);
+
+        if (adFree) {
+          // Ad-free customers never see the ads.txt banner or modal, so we
+          // skip both the config fetch and the verification round-trip.
+          console.log('[Submitted] Ad-free design detected — skipping ads.txt verification.');
+        } else if (websiteUrl) {
           fetchAdsConfigAndVerify(websiteUrl);
         } else {
           console.warn('[Submitted] No websiteUrl found in settings or localStorage. Cannot verify ads.txt.');
@@ -326,8 +369,11 @@ export default function Submitted() {
                 </div>
               )}
 
-              {/* Ads Verification Status Indicator (informational — no error styling) */}
-              {!isRejected && adsStatus !== 'idle' && (
+              {/* Ads Verification Status Indicator (informational — no error styling).
+                  Suppressed entirely for ad-free designs: those customers do not
+                  monetize through us, so any "Ads.txt Pending / Verified" copy
+                  reads as a broken UI to them. */}
+              {!isRejected && !isAdFreeDesign && adsStatus !== 'idle' && (
                 <div className={`border rounded-lg p-5 mb-8 flex items-center gap-4 text-left shadow-sm ${adsStatus === 'verified' ? 'bg-green-50 border-green-200 text-green-800' :
                   'bg-blue-50 border-blue-200 text-blue-800'
                   }`}>
@@ -355,9 +401,9 @@ export default function Submitted() {
                 <div className="space-y-4">
                   <Button
                     onClick={() => {
-                      if (adsStatus === 'verified') {
-                        // Verified path unchanged — advance customer to the
-                        // main plugin admin page for configuration.
+                      if (isAdFreeDesign || adsStatus === 'verified') {
+                        // Verified path — or ad-free customer (no ads.txt gate
+                        // at all) — advance to the main plugin admin page.
                         window.location.href = 'admin.php?page=instaread-website';
                       } else {
                         // Not verified → OPEN THE MODAL so the customer can
@@ -377,7 +423,9 @@ export default function Submitted() {
                       color: 'white'
                     }}
                   >
-                    {adsStatus === 'verified' ? 'Continue to Configuration' : 'View Ads.txt Content'}
+                    {(isAdFreeDesign || adsStatus === 'verified')
+                      ? 'Continue to Configuration'
+                      : 'View Ads.txt Content'}
                   </Button>
                 </div>
               )}
@@ -390,7 +438,7 @@ export default function Submitted() {
                   message if adsTxtContent hasn't loaded yet (network
                   delay), and to a network-error message if the fetch
                   failed entirely. */}
-              {showAdsModal && (
+              {showAdsModal && !isAdFreeDesign && (
                 <div
                   role="dialog"
                   aria-modal="true"

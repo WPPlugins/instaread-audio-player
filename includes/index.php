@@ -70,8 +70,12 @@ function instaread_add_admin_menu() {
 
         add_submenu_page(
             'instaread',
-            'Manage Posts',
-            'Manage Posts',
+            // Menu + page-title labels renamed 2026-09-16 from "Manage Posts"
+            // → "Content Coverage" alongside the React component rename.
+            // Menu slug (5th arg) intentionally left as `instaread-manage-posts`
+            // — bookmarks, URLs, and any admin deep-links keep working.
+            'Content Coverage',
+            'Content Coverage',
             'manage_options',
             'instaread-manage-posts',
             'instaread_render_admin_page'

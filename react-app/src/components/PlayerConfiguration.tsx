@@ -282,35 +282,13 @@ export default function PlayerConfiguration({
           </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
-          <div className="col-span-4">
-            <label className="text-sm font-medium text-gray-900">
-              Show audio player on posts
-            </label>
-            <p className="text-xs text-gray-500 mt-0.5">
-              On by default and automatically enabled once Instaread approves your site. Turn off any time to temporarily hide the player without uninstalling the plugin.
-            </p>
-          </div>
-          <div className="col-span-8 space-y-3">
-            <div className="flex items-center space-x-3">
-              <Switch
-                id="showAudioComingSoon"
-                checked={!!formData.showAudioComingSoon}
-                onCheckedChange={(checked) => {
-                  onInputChange({
-                    target: { name: "showAudioComingSoon", type: "checkbox", checked },
-                  } as any);
-                }}
-                disabled={readOnly}
-              />
-              <label htmlFor="showAudioComingSoon" className="text-sm text-gray-700 cursor-pointer">
-                Show audio player on posts
-              </label>
-            </div>
-          </div>
-        </div>
+        {/* "Show audio player on posts" toggle was here. Removed 2026-09-16 in
+            favor of the master toggle at the top of Content Coverage — same
+            underlying `showAudioComingSoon` field, one canonical location.
+            See PlayerConfiguration.tsx history / ManagePosts.tsx (Content
+            Coverage) for the replacement UI. */}
 
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+<div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
           <div className="col-span-4">
             <label className="text-sm font-medium text-gray-900">
               Show floating player

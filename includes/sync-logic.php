@@ -324,17 +324,18 @@ class InstareadSync {
         }
 
 
-        // One-shot: the first time we observe partner approval, enable the
-        // visible player slot on the customer's behalf. Guarded by
-        // instaread_approval_auto_toggled_at so this fires exactly once per
-        // install — subsequent syncs (or the partner status flapping) will
-        // never re-flip. If the customer intentionally disables the toggle
-        // after we've enabled it here, their choice is respected forever.
+        // NOTE 2026-09-16: the `show_audio_coming_soon` field is legacy after
+        // the Option A rework — the "player off across the site" state is now
+        // expressed by unticking every content type in `enabled_post_types`.
+        // The old auto-toggle-on-approval logic that used to live here (and
+        // silently re-enabled the player after we approved a customer who
+        // had turned it off) is removed. `player-injector.php` still honours
+        // any pre-existing `show_audio_coming_soon=false` value as a legacy
+        // guardrail, but we no longer write to it. Preserve whatever the
+        // customer already has stored so nothing regresses on existing sites.
         $new_status = $partner_data['status'] ?? 'pending';
-        if ($new_status === 'accepted' && !get_option('instaread_approval_auto_toggled_at')) {
-            $new_settings['show_audio_coming_soon'] = true;
-            update_option('instaread_approval_auto_toggled_at', time());
-            error_log('[Instaread] First-time partner approval detected — enabled show_audio_coming_soon.');
+        if (array_key_exists('show_audio_coming_soon', $settings)) {
+            $new_settings['show_audio_coming_soon'] = (bool) $settings['show_audio_coming_soon'];
         }
 
         // Detect whether the incoming config differs from what we already
