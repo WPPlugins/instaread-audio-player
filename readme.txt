@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.0
-Stable tag: 1.2.16
+Stable tag: 1.2.17
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -161,6 +161,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 
 == Changelog ==
 
+= 1.2.17 =
+* Internal: improved compatibility of the audio player injection with a wider range of themes and content-rendering plugins, so the player renders reliably on more single-post layouts.
+
 = 1.2.16 =
 * Improved Content Coverage: the Enable On Content Types list is now the single place to control where the audio player appears, with quick actions to enable everywhere or turn the player off site-wide. Also improved ads.txt verification so files managed by third-party services are recognised correctly.
 
@@ -308,6 +311,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.17 =
+Safe upgrade; no configuration changes required. Existing settings are preserved.
 
 = 1.2.16 =
 Safe upgrade; no configuration changes required. Existing settings are preserved.

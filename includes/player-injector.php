@@ -720,26 +720,44 @@ class InstareadPlayerInjector {
             }
         }
 
-        // Last-ditch generic check: walk the current filter stack. If
-        // ANY frame in `$wp_current_filter` is a known secondary-content
-        // filter that was pushed above `the_content`, we are inside a
-        // re-entrant call. Cheap because `$wp_current_filter` is a small
-        // stack, not the whole hook registry.
+        // Last-ditch generic check: walk the current filter stack. If we are
+        // actually running INSIDE a known secondary-content filter (i.e. that
+        // filter is the immediate parent frame of `the_content` on the stack),
+        // treat this as a re-entrant call.
+        //
+        // 2026-09-17: this check used to bail whenever ANY frame in the stack
+        // matched a marker AND used to include `get_the_excerpt`, `the_excerpt`
+        // and `wp_trim_excerpt` in the marker list. Those excerpt filters fire
+        // on nearly every WP theme (related-posts widgets, Yoast meta
+        // descriptions, sidebar strips) for reasons totally unrelated to
+        // popups, and any of them being anywhere in the stack ABOVE us —
+        // even from a completed sibling call — was killing the main-body
+        // inject on plenty of unrelated single-post pages (travelcodex,
+        // lafamilytravel — both 1-slot instead of 2-slot, no popup framework
+        // involved). Two tightenings applied here:
+        //
+        //   1. Only Newspack-specific markers remain. The framework
+        //      `doing_action` checks above already cover Newspack Popups,
+        //      Elementor Popups, Popup Maker, Divi, and WooCommerce, so
+        //      these markers are just a safety net for Newspack blocks that
+        //      don't use `doing_action` — narrow and correct.
+        //   2. A marker only counts when it is the frame IMMEDIATELY
+        //      before `the_content` on the stack — i.e. `the_content` is
+        //      genuinely running inside it. A marker further up the stack
+        //      (from a nested-but-unrelated call chain) no longer trips
+        //      the guard.
         global $wp_current_filter;
-        if (is_array($wp_current_filter) && count($wp_current_filter) > 1) {
+        if (is_array($wp_current_filter) && count($wp_current_filter) >= 2) {
             $reentrant_markers = [
                 'newspack_popups_the_content',
                 'newspack_newsletters_render',
                 'render_block_newspack-newsletters/subscribe',
                 'render_block_newspack-popups/prompt',
-                'get_the_excerpt',
-                'the_excerpt',
-                'wp_trim_excerpt',
             ];
-            foreach ($wp_current_filter as $filter_name) {
-                if (in_array($filter_name, $reentrant_markers, true)) {
-                    return true;
-                }
+            $top = $wp_current_filter[count($wp_current_filter) - 1];
+            $parent = $wp_current_filter[count($wp_current_filter) - 2];
+            if ($top === 'the_content' && in_array($parent, $reentrant_markers, true)) {
+                return true;
             }
         }
 
