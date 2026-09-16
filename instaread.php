@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instaread Audio Player — Text-to-Speech & Article-to-Audio
  * Description: Adds the Instaread AI-powered audio player to your posts, letting readers listen to your articles in natural-sounding voices.
- * Version:     1.2.17
+ * Version:     1.2.18
  * Author:      Instaread
  * Author URI:  https://instaread.co
  * License:     GPLv2 or later
@@ -11,7 +11,7 @@
  * Domain Path: /languages
  * Requires at least: 5.0
  * Requires PHP: 7.0
- * Tested up to: 7.0
+ * Tested up to: 7.1
  */
 
 if (!defined('ABSPATH')) {
