@@ -365,7 +365,12 @@ class InstareadPlayerInjector {
             'configured' => !empty($db_settings['configured']),
             'show_audio_coming_soon' => array_key_exists('show_audio_coming_soon', $db_settings) ? (bool) $db_settings['show_audio_coming_soon'] : true,
             'publication' => $db_settings['publication'] ?? sanitize_title(get_bloginfo('name')),
-            'custom_js_url' => $db_settings['custom_js_url'] ?? '',
+            // 'custom_js_url' intentionally NOT read from db_settings as of
+            // 1.2.19. The /callback REST route that used to write this field
+            // has been removed (see engineering-docs/features/remove-callback-endpoint-2026-09-17.md).
+            // For legacy installs where an older callback wrote a value
+            // into wp_options, we deliberately ignore it — every partner's
+            // S3 script URL is derived by convention below.
             'website_name' => $db_settings['website_name'] ?? get_bloginfo('name'),
             'color' => $db_settings['color'] ?? '#9266D8',
             'player_type' => $db_settings['player_type'] ?? '',
@@ -467,13 +472,17 @@ class InstareadPlayerInjector {
 
         // Cache-buster aligned with render_single (changes every minute).
         $version = floor(time() / 60) * 60000;
-        $script_url = !empty($this->settings['custom_js_url'])
-            ? $this->settings['custom_js_url'] . '?version=' . $version
-            : sprintf(
-                'https://s3.us-east-1.amazonaws.com/instaread-scripts/instaread.%s.js?version=%d',
-                $publication,
-                $version
-            );
+        // As of 1.2.19 the script URL is ALWAYS derived by convention.
+        // The prior `!empty($this->settings['custom_js_url'])` branch was
+        // removed alongside the /callback REST route that wrote to that
+        // field — see engineering-docs/features/remove-callback-endpoint-2026-09-17.md.
+        // A customer's script lives at instaread-scripts/instaread.<slug>.js
+        // in our S3 bucket; there's no per-install override any more.
+        $script_url = sprintf(
+            'https://s3.us-east-1.amazonaws.com/instaread-scripts/instaread.%s.js?version=%d',
+            $publication,
+            $version
+        );
 
         // Optimizer opt-out attributes:
         //   data-cfasync="false"       — Cloudflare Rocket Loader skips this tag.

@@ -1,7 +1,32 @@
 <?php
 /**
- * Instaread WordPress API – shared permission / auth helpers
- * Use for REST routes, future webhooks, or CLI so behaviour is consistent.
+ * Instaread WordPress API – permission / auth helpers
+ *
+ * 2026-09-17 (1.2.19): all shared-secret auth paths removed. This file
+ * previously exposed a hardcoded X-Instaread-Secret header check whose
+ * secret was identical across every install and shipped in wp.org's
+ * public SVN. A security review from a partner (Will / Magnetic)
+ * flagged that this credential authorised several REST endpoints,
+ * including one (/callback) whose handler saved an attacker-supplied
+ * JavaScript URL that the plugin then rendered as <script src> on
+ * every article. See engineering-docs/features/remove-callback-endpoint-2026-09-17.md
+ * for the full audit and the surface it closed.
+ *
+ * With 1.2.19 the plugin's REST surface is reachable ONLY by a
+ * logged-in WP administrator on the customer's own site
+ * (WordPress core's `current_user_can('manage_options')` check, which
+ * in the REST context requires a valid X-WP-Nonce for the admin
+ * session). No external caller can hit these endpoints anymore.
+ *
+ * Impact on the previous "audio-processor pushes sync on Approve"
+ * flow: audio-processor's POST /wp-json/instaread/v1/sync now returns
+ * 401. That's the safe failure mode — audio-processor already
+ * tolerates non-2xx here and logs a warn (see
+ * audioplayer-processor/apps/server/src/modules/partners/partners.service.ts
+ * `pushSyncToWordPress` catch block). The plugin's hourly
+ * `instaread_hourly_sync` cron + the plugin admin's own on-load
+ * `/sync` call (from Submitted.tsx / SettingsManager.tsx) cover the
+ * refresh path without needing external authenticated access.
  */
 
 if (!defined('ABSPATH')) {
@@ -9,55 +34,21 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Shared secret used by Instaread's backend to trigger sync remotely.
- *
- * Same value is hardcoded in the Audio Processor
- * (audioplayer-processor/apps/server/src/modules/partners/partners.service.ts)
- * so the plugin can recognize approval-triggered sync pushes without any
- * per-partner registration handshake. If this ever leaks, replay against
- * /sync only refreshes the plugin's settings from Instaread's backend
- * (bounded blast radius); we can rotate by shipping a plugin release with a
- * new value and updating the Audio Processor at the same time.
- */
-if (!defined('INSTAREAD_WP_SYNC_SHARED_SECRET')) {
-    define('INSTAREAD_WP_SYNC_SHARED_SECRET', 'iPBXEwe2CAm71VkUtGkkPvbDoceBdG0FwUZDi7i8pg8-hKQoyet28cSjErjf_YGz');
-}
-
-/**
  * Check if the current request is allowed to access Instaread API.
- * - Logged-in user with manage_options, or
- * - Valid X-Instaread-Secret header matching the per-site option
- *   INSTAREAD_OPTION_API_SECRET (per-partner secret, currently unused
- *   in production), or
- * - Valid X-Instaread-Secret header matching the shared
- *   INSTAREAD_WP_SYNC_SHARED_SECRET constant (used by Instaread's
- *   Audio Processor to push sync on approval).
+ * Admin-only: valid WordPress admin session with the `manage_options`
+ * capability. In the REST context this implicitly requires the caller
+ * to send a valid X-WP-Nonce for the admin session — WordPress core
+ * enforces that upstream of this check.
  *
- * @param WP_REST_Request|null $request Optional; for header check.
+ * @param WP_REST_Request|null $request Unused; kept for signature
+ *                                       compatibility with the
+ *                                       register_rest_route callback.
  * @return bool
  */
 function instaread_wpapi_can_manage($request = null) {
-    if (current_user_can('manage_options')) {
-        return true;
-    }
-
-    if ($request === null) {
-        return false;
-    }
-
-    $secret_header = $request->get_header('X-Instaread-Secret');
-    if ($secret_header === '' || $secret_header === null) {
-        return false;
-    }
-
-    $stored = get_option(INSTAREAD_OPTION_API_SECRET, '');
-    if ($stored !== '' && hash_equals($stored, $secret_header)) {
-        return true;
-    }
-
-    if (hash_equals(INSTAREAD_WP_SYNC_SHARED_SECRET, $secret_header)) {
-        return true;
-    }
-
-    return false;
+    // $request is intentionally unused — see file header for the
+    // rationale behind removing the shared-secret + per-site-secret
+    // header check paths.
+    unset($request);
+    return current_user_can('manage_options');
 }

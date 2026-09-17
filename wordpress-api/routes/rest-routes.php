@@ -11,7 +11,6 @@ if (!defined('ABSPATH')) {
 $instaread_handlers_dir = dirname(__DIR__) . '/handlers';
 require_once $instaread_handlers_dir . '/settings-handler.php';
 require_once $instaread_handlers_dir . '/categories-handler.php';
-require_once $instaread_handlers_dir . '/callback-handler.php';
 require_once $instaread_handlers_dir . '/sync-handler.php';
 
 class Instaread_Rest_Routes {
@@ -22,7 +21,10 @@ class Instaread_Rest_Routes {
         add_action('rest_api_init', [__CLASS__, 'register_routes']);
     }
 
-    /** Permission callback for all Instaread REST routes (manage_options or valid X-Instaread-Secret). */
+    /** Permission callback for all Instaread REST routes. Admin-only
+     *  (WP `manage_options` capability + REST X-WP-Nonce). See the
+     *  file header on wordpress-api/config/permissions.php for the
+     *  history behind the shared-secret removal in 1.2.19. */
     public static function permission_callback($request) {
         return instaread_wpapi_can_manage($request);
     }
@@ -45,17 +47,15 @@ class Instaread_Rest_Routes {
             'callback'            => [Instaread_Categories_Handler::class, 'get_categories'],
             'permission_callback' => $perm,
         ]);
-        register_rest_route(self::NAMESPACE, '/callback', [
-            'methods'             => 'POST',
-            'callback'            => [Instaread_Callback_Handler::class, 'handle'],
-            'permission_callback' => $perm,
-        ]);
-        // /sync accepts BOTH GET and POST. GET is the legacy manual-trigger
-        // path (admin curl / debugging). POST is the approval-triggered push
-        // from Instaread's Audio Processor — many hosts (e.g. realscreen.com)
-        // route anonymous GETs through a WAF login wall while allowing POST
-        // through unchanged, so making the same handler POST-callable is
-        // what lets the backend reach the plugin at all.
+        // /sync accepts both GET and POST — the plugin's own admin UI
+        // (Submitted.tsx / SettingsManager.tsx) fires GETs on load;
+        // POST remains for parity in case a future flow needs it.
+        // Both require the admin session set up by the caller so an
+        // external hit produces 401 without reaching the handler.
+        // (Prior to 1.2.19 this note explained why POST existed —
+        // audio-processor's approval-time push signed via a shared
+        // secret. That path was removed as part of the shared-secret
+        // audit; see wordpress-api/config/permissions.php.)
         register_rest_route(self::NAMESPACE, '/sync', [
             'methods'             => 'GET, POST',
             'callback'            => [Instaread_Sync_Handler::class, 'trigger_sync'],

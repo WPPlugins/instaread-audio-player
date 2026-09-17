@@ -18,7 +18,11 @@ const INSTAREAD_OPTION_SETTINGS = 'instaread_player_settings';
 /** Option key for “plugin has been configured at least once”. */
 const INSTAREAD_OPTION_CONFIGURED = 'instaread_configured';
 
-/** Option key for API secret (e.g. X-Instaread-Secret for server-to-server). */
+/** Option key for a per-site API secret. Legacy: was consulted by
+ *  instaread_wpapi_can_manage() prior to 1.2.19 for header-based
+ *  server-to-server auth. That code path has been removed; the option
+ *  still exists so on-uninstall cleanup can delete lingering values
+ *  from older installs. Not read at runtime any more. */
 const INSTAREAD_OPTION_API_SECRET = 'instaread_api_secret';
 
 /** Option key for remote Instaread API base URL. */
