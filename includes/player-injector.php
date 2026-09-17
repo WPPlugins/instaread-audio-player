@@ -527,42 +527,18 @@ class InstareadPlayerInjector {
             return $content;
         }
 
-        // Check 0.1: Per-request re-entrance guard. Once we have injected the
-        // slot for THIS request's outer post, never inject again — no matter
-        // how many times the_content re-fires. Static var lives for one PHP
-        // request (i.e. one page render); WordPress spins up a fresh worker
-        // state for the next request, so this cannot leak across page loads.
-        //
-        // Why this exists: many popup / newsletter / related-posts blocks
-        // render their inner text by calling apply_filters('the_content', $inner_text)
-        // AFTER the main body has already been filtered. Every OUTER gate
-        // below (is_singular, is_main_query, $post) still evaluates TRUE
-        // for the outer request, so without this guard we would happily
-        // stamp a second slot into every popup's body. Confirmed on
-        // Newspack (newspack-popups renders inline popups via the_content),
-        // Elementor Popups, Popup Maker, and Divi's popup module. The
-        // dedup guard above catches the case where OUR OWN prior injection
-        // is already in the string — this one catches the case where the
-        // outer inject happened first and the re-entrant call is a
-        // different string that doesn't yet carry our slot.
-        static $already_injected_for_request = false;
-        if ($already_injected_for_request) {
-            $this->log('Skipping injection: already injected in this request (re-entrance guard).');
-            return $content;
-        }
-
-        // Check 0.2: Re-entrant popup / template-part context. Cheap
-        // short-circuit for the frameworks we know re-fire the_content on
-        // secondary content. Each check is a one-liner that returns false on
-        // themes that don't use the framework, so the plugin stays theme-
-        // agnostic — sites without these blocks aren't affected.
-        //
-        // Extend this list when we find new offenders. Order is
-        // alphabetical; keep it that way so future audits stay readable.
-        if ($this->is_reentrant_content_context()) {
-            $this->log('Skipping injection: re-entrant content context (popup/widget/template-part).');
-            return $content;
-        }
+        // Note: 1.2.15 added a per-request static re-entrance guard and
+        // a `is_reentrant_content_context()` framework detector to stop
+        // double-inject on Newspack Popups / Elementor Popups / Popup
+        // Maker / Divi. Both were removed in 1.2.20 after they were
+        // found to silently block main-body injection on several themes
+        // (ithacavoice on Newspack, others). The Check 0 dedup guard
+        // above (bail if `instaread-player-slot` is already in the
+        // content string) is a strong enough safeguard on its own —
+        // any popup/widget path that runs the_content on inner content
+        // AFTER our main-body pass will see the slot already in the
+        // outer string and skip. Sites hitting the reverse ordering
+        // are rare and prefer a duplicate slot over a missing player.
 
         // Check 1: Plugin must be configured
         if (!$this->settings['configured']) {
@@ -670,111 +646,9 @@ class InstareadPlayerInjector {
             $content = $this->inject_at_position($content, $player_html, $position, $target_selector, $use_custom);
         }
 
-        // Set the re-entrance guard AFTER the loop so the next the_content
-        // call in the same request (popup body, related-posts widget, etc.)
-        // takes the early-return branch above. Deliberately placed after the
-        // injection loop rather than at function head so a run that gates
-        // out via Check 3.5 / 4 / 5 / 6 / 7 still allows a later, valid
-        // pass to inject on the correct content.
-        $already_injected_for_request = true;
-
         return $content;
     }
 
-    /**
-     * Detect a re-entrant `the_content` filter call — one that is running
-     * on secondary content (a popup body, a related-posts excerpt, a
-     * widget block) rather than the main article body.
-     *
-     * Theme-agnostic guard: every check queries a known framework's own
-     * signal (an in-flight action, a class name in the filter chain).
-     * When the site does not use that framework the check returns false
-     * and the plugin falls through to the normal main-body injection.
-     *
-     * @return bool
-     */
-    private function is_reentrant_content_context() {
-        // Newspack Popups renders every inline / above-header / overlay
-        // newsletter block by re-invoking the_content on the popup body.
-        // The action fires immediately before that inner apply_filters,
-        // so `doing_action` is true for the whole re-entrant window.
-        if (function_exists('doing_action') && doing_action('newspack_popups_render_popup')) {
-            return true;
-        }
-
-        // Elementor Popups follow the same pattern — the "before_render"
-        // action wraps the inner the_content call.
-        if (function_exists('doing_action') && doing_action('elementor/frontend/before_render')) {
-            return true;
-        }
-
-        // Popup Maker fires this action while rendering the popup content.
-        if (function_exists('doing_action') && doing_action('pum_render_popup')) {
-            return true;
-        }
-
-        // Divi Popup Module — same pattern.
-        if (function_exists('doing_action') && doing_action('et_pb_all_role_capabilities')) {
-            return true;
-        }
-
-        // WooCommerce product short/long descriptions and shop-loop excerpts
-        // both run the_content on a per-product string, not the main post
-        // body. Any of these being the in-flight action = re-entrant call.
-        if (function_exists('doing_action')) {
-            foreach (['woocommerce_shortcode_before_products_loop', 'woocommerce_short_description'] as $wc_action) {
-                if (doing_action($wc_action)) {
-                    return true;
-                }
-            }
-        }
-
-        // Last-ditch generic check: walk the current filter stack. If we are
-        // actually running INSIDE a known secondary-content filter (i.e. that
-        // filter is the immediate parent frame of `the_content` on the stack),
-        // treat this as a re-entrant call.
-        //
-        // 2026-09-17: this check used to bail whenever ANY frame in the stack
-        // matched a marker AND used to include `get_the_excerpt`, `the_excerpt`
-        // and `wp_trim_excerpt` in the marker list. Those excerpt filters fire
-        // on nearly every WP theme (related-posts widgets, Yoast meta
-        // descriptions, sidebar strips) for reasons totally unrelated to
-        // popups, and any of them being anywhere in the stack ABOVE us —
-        // even from a completed sibling call — was killing the main-body
-        // inject on plenty of unrelated single-post pages (travelcodex,
-        // lafamilytravel — both 1-slot instead of 2-slot, no popup framework
-        // involved). Two tightenings applied here:
-        //
-        //   1. Only Newspack-specific markers remain. The framework
-        //      `doing_action` checks above already cover Newspack Popups,
-        //      Elementor Popups, Popup Maker, Divi, and WooCommerce, so
-        //      these markers are just a safety net for Newspack blocks that
-        //      don't use `doing_action` — narrow and correct.
-        //   2. A marker only counts when it is the frame IMMEDIATELY
-        //      before `the_content` on the stack — i.e. `the_content` is
-        //      genuinely running inside it. A marker further up the stack
-        //      (from a nested-but-unrelated call chain) no longer trips
-        //      the guard.
-        global $wp_current_filter;
-        if (is_array($wp_current_filter) && count($wp_current_filter) >= 2) {
-            $reentrant_markers = [
-                'newspack_popups_the_content',
-                'newspack_newsletters_render',
-                'render_block_newspack-newsletters/subscribe',
-                'render_block_newspack-popups/prompt',
-            ];
-            $top = $wp_current_filter[count($wp_current_filter) - 1];
-            $parent = $wp_current_filter[count($wp_current_filter) - 2];
-            if ($top === 'the_content' && in_array($parent, $reentrant_markers, true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-    
-
-    
     /**
      * Render single player HTML
      *
