@@ -93,6 +93,10 @@ export default function Contact() {
       answer: "We offer custom-designed solutions. Contact us to learn more.",
     },
     {
+      question: "Why are the Ad-Free player designs greyed out in my dashboard?",
+      answer: "Ad-Free designs remove the visual ad slot from the player and are available as a paid option, so they can’t be selected on your own. Set up your player with one of the ad-supported designs, then email contact@instaread.co — once we enable Ad-Free for your account it becomes selectable in your Player Design dropdown.",
+    },
+    {
       question: "Why convert my articles and stories to audio?",
       answer: "Audio boosts engagement, improves accessibility and SEO, and opens up new revenue streams",
     },

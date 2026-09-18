@@ -37,7 +37,29 @@ class Instaread_Settings_Mapper {
         };
 
         $website_name = $pluck('websiteName', 'website_name', get_bloginfo('name'));
+
+        // Player design, with the ad-free entitlement enforced.
+        //
+        // $pluck reads the incoming React payload first, so without this
+        // check a customer could POST {"playerDesign":"acoustic_player_ad_free"}
+        // straight to /wp-json/instaread/v1/settings and have it stored in
+        // their own wp_options — and wp_options is what player-injector.php
+        // actually renders from (data-design / p_type / slot height). Studio
+        // rejects the same slug on its side, but the local value would still
+        // render until the next successful sync overwrote it (up to an hour),
+        // and could be re-POSTed on every page load.
+        //
+        // Entitlement comes from the stored server value only — never from
+        // the payload. See
+        // engineering-docs/features/ad-free-designs-gated-2026-09-18.md.
         $player_design = $pluck('playerDesign', 'player_type', 'audio_centric');
+        if (
+            is_string($player_design)
+            && substr($player_design, -8) === '_ad_free'
+            && empty($existing['show_ad_free_designs'])
+        ) {
+            $player_design = substr($player_design, 0, -8);
+        }
         $player_colour = $pluck('playerColour', 'color', '#9266D8');
         // player_position + manage_posts are nested — we reconstruct them
         // from either the incoming payload OR the stored player_position /
@@ -220,6 +242,14 @@ class Instaread_Settings_Mapper {
             'disclaimer_text_color' => sanitize_hex_color($pluck('disclaimerTextColor', 'disclaimer_text_color', '#6B7280')) ?: ($existing['disclaimer_text_color'] ?? '#6B7280'),
             'show_attribution' => (bool) $pluck('showAttribution', 'show_attribution', false),
             'show_audio_coming_soon' => (bool) $pluck('showAudioComingSoon', 'show_audio_coming_soon', true),
+
+            // Ad-free entitlement — server-owned, read-only to the customer.
+            // Deliberately NOT using $pluck(): $pluck reads the React payload
+            // first, which would let a customer grant themselves ad-free by
+            // POSTing showAdFreeDesigns:true to /settings. Only the value
+            // already stored by sync-logic (which sources it from Studio)
+            // survives a save.
+            'show_ad_free_designs' => !empty($existing['show_ad_free_designs']),
             'show_floating_player' => (bool) $pluck('showFloatingPlayer', 'show_floating_player', true),
             'waveform_auto_derived' => (bool) $pluck('waveformAutoDerived', 'waveform_auto_derived', true),
             'injection_context' => 'singular',
@@ -350,6 +380,8 @@ class Instaread_Settings_Mapper {
             'voices' => $voices_flat,
             'selectedVoices' => ['male' => $male, 'female' => $female],
             'playerDesign' => $settings['player_type'] ?? $defaults['playerDesign'],
+            // Read-only entitlement flag for the design picker. Absent = false.
+            'showAdFreeDesigns' => !empty($settings['show_ad_free_designs']),
             'appearance'   => $settings['appearance'] ?? $defaults['appearance'],
             'playerTheme'  => $settings['player_theme'] ?? $defaults['playerTheme'],
             'playerColour' => $settings['color'] ?? $defaults['playerColour'],

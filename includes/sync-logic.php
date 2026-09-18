@@ -229,6 +229,17 @@ class InstareadSync {
         $new_settings['appearance'] = $layout_config['appearance'] ?? ($settings['appearance'] ?? 'Auto (Background)');
         $new_settings['player_theme'] = $layout_config['player_theme'] ?? ($layout_config['playerTheme'] ?? ($settings['player_theme'] ?? 'Classic'));
         $new_settings['player_type'] = $layout_config['player_design'] ?? ($layout_config['player_type'] ?? ($layout_config['playerType'] ?? ($settings['player_type'] ?? 'audio_centric')));
+
+        // Ad-free entitlement. Server-owned: set by an Instaread admin on
+        // thirdparty.player_layout_config.show_ad_free_designs, never by the
+        // customer. The dashboard's design picker unlocks the `*_ad_free`
+        // options only when this is true.
+        //
+        // Deliberately NOT falling back to the locally-stored value: this is
+        // an entitlement, so a revoked flag must actually revoke. Absent key
+        // = not entitled. See
+        // engineering-docs/features/ad-free-designs-gated-2026-09-18.md.
+        $new_settings['show_ad_free_designs'] = !empty($layout_config['show_ad_free_designs']);
         
         // Color Mapping
         $new_settings['color'] = $colors['primary'] ?? ($colors['primary_background'] ?? ($settings['color'] ?? '#9266D8'));

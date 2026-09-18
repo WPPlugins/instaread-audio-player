@@ -123,6 +123,21 @@ export default function Register() {
         if (parsed.waveformAutoDerived === undefined) {
           parsed.waveformAutoDerived = true;
         }
+        // Migration: ad-free designs are granted by Instaread, never
+        // chosen during enrollment (see
+        // engineering-docs/features/ad-free-designs-gated-2026-09-18.md).
+        // A draft can still carry one — the draft lives in the browser's
+        // localStorage, so anyone who had an ad-free design selected on
+        // this browser before (a re-install, a different test site, an
+        // earlier plugin version that let customers pick it) would have
+        // it silently restored and auto-selected on a fresh enrollment.
+        // Force such drafts back to the recommended default.
+        if (
+          typeof parsed.playerDesign === "string" &&
+          parsed.playerDesign.endsWith("_ad_free")
+        ) {
+          parsed.playerDesign = "acoustic_player";
+        }
         console.log("Restoring draft from localStorage", parsed);
         setFormData(parsed);
       } catch (e) {
@@ -603,6 +618,7 @@ export default function Register() {
           <PlayerConfiguration
             formData={formData}
             playerUrl={playerUrl}
+            isEnrollment
             onPlayerDesignChange={(value) => {
               // Functional setState is required: PlayerConfiguration may
               // fire onInputChange calls immediately after this (to auto-

@@ -24,6 +24,7 @@ export default function PlayerConfiguration({
   onInputChange,
   playerUrl,
   readOnly = false,
+  isEnrollment = false,
 }: PlayerConfigurationProps) {
   // Fetch designs from API
   const { designs, loading } = useDesigns();
@@ -49,6 +50,37 @@ export default function PlayerConfiguration({
   //     afterwards. Display-ads cannot.
   const isAdFreeDesign =
     !!formData.playerDesign && formData.playerDesign.endsWith("_ad_free");
+
+  // Ad-free designs are a paid option, not self-serve. They stay visible
+  // in the dropdown (so a customer discovers they exist and knows who to
+  // ask) but are locked until Instaread grants the entitlement.
+  //
+  // The signal is `showAdFreeDesigns`, owned by the server: an Instaread
+  // admin sets thirdparty.player_layout_config.show_ad_free_designs, and
+  // sync-logic.php copies it into wp_options on every sync. The mapper
+  // exposes it read-only — a save can't write it back (see
+  // wordpress-api/services/settings-mapper.php).
+  //
+  // An earlier version inferred entitlement from "is the saved design
+  // already ad-free". That was wrong: formData is seeded from
+  // localStorage in Request.tsx BEFORE any server fetch, so a customer
+  // could grant themselves ad-free from DevTools. Entitlement must come
+  // from the server, never from anything the customer can write.
+  //
+  // Read live rather than latching: the flag arrives with the settings
+  // fetch, which is independent of useDesigns() loading. Latching on
+  // first non-loading render could capture `false` before settings land
+  // and never re-evaluate, locking a paying customer out of their own
+  // design.
+  //
+  // Enrollment can never unlock — there is no approved partner row yet.
+  const adFreeUnlocked = !isEnrollment && formData.showAdFreeDesigns === true;
+
+  // Entitled customer has moved off ad-free but not yet saved. Unlike the
+  // old behaviour they don't lose access by saving (the entitlement is
+  // independent of the current design), but it's still worth flagging
+  // that the ad-free layout is going away.
+  const leavingAdFree = adFreeUnlocked && !isAdFreeDesign;
 
   // First-visit auto-off for in-stream audio ads under an ad-free design.
   // The `handlePlayerDesignChange` handler below flips voiceAds off on the
@@ -90,6 +122,13 @@ export default function PlayerConfiguration({
   // change (not on every render), so we don't clobber the customer's
   // subsequent re-enable of voiceAds.
   const handlePlayerDesignChange = (newSlug: string) => {
+    // Authoritative lock. The ad-free rows stay pointer-interactive so they
+    // can show a cursor + hover explainer (see the SelectItem comment), so
+    // this is what actually prevents selecting one — and it also covers
+    // keyboard selection, which a pointer handler alone would miss.
+    if (newSlug.endsWith("_ad_free") && !adFreeUnlocked) {
+      return;
+    }
     const wasAdFree =
       !!formData.playerDesign && formData.playerDesign.endsWith("_ad_free");
     const willBeAdFree = !!newSlug && newSlug.endsWith("_ad_free");
@@ -139,9 +178,12 @@ export default function PlayerConfiguration({
       </div>
 
       <div className="divide-y divide-gray-100">
-        {/* Player Design */}
-        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
-          <div className="col-span-4">
+        {/* Player Design — items-start (not items-center like the other
+            rows) because the right column can carry the ad-free helper
+            text and the leaving-ad-free warning under the dropdown.
+            Centering would float the label against a much taller column. */}
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-start">
+          <div className="col-span-4 pt-2">
             <label className="text-sm font-medium text-gray-900">
               Player Design <span className="text-red-500">*</span>
             </label>
@@ -164,15 +206,28 @@ export default function PlayerConfiguration({
                 ) : (
                   designs.map((design) => {
                     const isSelected = design.slug === formData.playerDesign;
-                    return (
+                    const isLockedAdFree =
+                      design.slug.endsWith("_ad_free") && !adFreeUnlocked;
+                    // A locked row is wrapped in a plain <div> that owns the
+                    // hover state and the not-allowed cursor. The SelectItem
+                    // itself uses Radix's real `disabled`, which is what
+                    // actually blocks selection — including keyboard (Enter,
+                    // Space, typeahead), which a pointer handler alone would
+                    // miss. `disabled` also sets pointer-events-none on the
+                    // item, hence the wrapper: it still receives hover, so
+                    // the explainer and cursor work.
+                    const item = (
                       <SelectItem
                         key={design.slug}
                         value={design.slug}
-                        className={`cursor-pointer ${
+                        disabled={isLockedAdFree}
+                        className={`${
+                          isLockedAdFree ? "" : "cursor-pointer"
+                        } ${
                           isSelected
                             ? "bg-blue-50 font-semibold text-blue-900 data-[highlighted]:bg-blue-100"
                             : ""
-                        }`}
+                        } ${isLockedAdFree ? "text-gray-400" : ""}`}
                       >
                         <span className="flex items-center gap-2">
                           {design.name}
@@ -189,10 +244,47 @@ export default function PlayerConfiguration({
                         </span>
                       </SelectItem>
                     );
+
+                    if (!isLockedAdFree) return item;
+
+                    return (
+                      <div
+                        key={design.slug}
+                        className="group cursor-not-allowed rounded-sm hover:bg-gray-50"
+                      >
+                        {item}
+                        <span className="hidden group-hover:block text-xs text-gray-500 px-2 pb-1.5 pl-8 leading-snug">
+                          Use an ad-supported design for now — contact Instaread
+                          and we&apos;ll enable ad-free for you.
+                        </span>
+                      </div>
+                    );
                   })
                 )}
               </SelectContent>
             </Select>
+            {!adFreeUnlocked && (
+              <p className="text-xs text-gray-500 mt-4 pt-3 border-t border-gray-100 leading-relaxed">
+                <strong className="font-medium text-gray-700">
+                  Want an ad-free player?
+                </strong>{" "}
+                Use one of the ad-supported designs above for now, then contact{" "}
+                <a
+                  href="mailto:contact@instaread.co?subject=Ad-free%20player%20design%20request"
+                  className="text-blue-600 underline hover:text-blue-800"
+                >
+                  contact@instaread.co
+                </a>{" "}
+                — Instaread will configure the ad-free design for you, and it
+                becomes selectable here.
+              </p>
+            )}
+            {leavingAdFree && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-2 mt-3 leading-relaxed">
+                You&apos;re moving off an ad-free design — saving will show ads
+                on your player again. You can switch back here at any time.
+              </p>
+            )}
           </div>
         </div>
 

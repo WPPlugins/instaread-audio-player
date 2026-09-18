@@ -21,6 +21,13 @@ export interface FormData {
   emailAddress: string;
   voices: VoiceMetadata[];  // Flat array of selected voices
   playerDesign: string; // design slug e.g. "compact_player", "acoustic_player", "compact_acoustic_player"
+  /**
+   * Ad-free entitlement, owned by the server. Sourced from
+   * thirdparty.player_layout_config.show_ad_free_designs and delivered via
+   * GET /settings — never writable by the customer. Gates the `*_ad_free`
+   * options in the design picker. Absent/undefined = not entitled.
+   */
+  showAdFreeDesigns?: boolean;
   appearance: "Auto (Background)" | "Light" | "Dark";
   playerTheme: string;
   playerColour: string;
@@ -151,6 +158,13 @@ export interface PlayerConfigurationProps {
   onPlayerDesignChange: (value: string) => void;
   onInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   readOnly?: boolean;
+  /**
+   * True when rendered inside the enrollment wizard (Register.tsx).
+   * Ad-free designs are granted by Instaread after a customer enrolls,
+   * so they are ALWAYS locked here regardless of the incoming design —
+   * a stale localStorage draft must not be able to unlock them.
+   */
+  isEnrollment?: boolean;
 }
 
 export interface PlayerPreviewProps {
