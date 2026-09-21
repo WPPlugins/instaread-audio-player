@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { Button } from "@/components/ui/button";
@@ -131,13 +131,66 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       t.name.toLowerCase().includes(needle) || t.slug.toLowerCase().includes(needle)
     );
   };
-  const filterTags = filterTerms;
 
   // Confirmation dialog for the "Disable everywhere" button (2026-09-16).
   // Bulk-untick is destructive-feeling — the customer loses their per-type
   // ticks in one click — so we gate it behind a modal. "Enable everywhere"
   // has no confirm because it's an obviously reversible additive action.
   const [disableAllOpen, setDisableAllOpen] = useState(false);
+
+  // Tag fetch lives outside the mount effect so the debounced search
+  // effect below can call it too. Guarded by a request token: with
+  // debouncing a slow earlier response can still land after a faster
+  // later one, which would show results for a query the user has moved
+  // past.
+  const tagReqRef = useRef(0);
+  const fetchTags = async (search = "") => {
+    const reqId = ++tagReqRef.current;
+    try {
+      setLoadingTags(true);
+      const wpData = (window as any).INSTAREAD_DATA || {};
+      const baseUrl = wpData.siteUrl ? wpData.siteUrl : '';
+      const nonce = wpData.nonce || '';
+
+      // Server-side search: the endpoint returns the 300 most-used tags
+      // by default, so small tags (a curated series) are only reachable
+      // by querying. Client-side filtering alone can't see them.
+      const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+      const response = await fetch(`${baseUrl}/wp-json/instaread/v1/tags${qs}`, {
+        headers: { 'X-WP-Nonce': nonce },
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (Array.isArray(data) && reqId === tagReqRef.current) {
+          // Endpoint already orders count-DESC; keep that order.
+          setAvailableTags(data);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch tags", err);
+    } finally {
+      if (reqId === tagReqRef.current) setLoadingTags(false);
+    }
+  };
+
+  // Load the default (most-used) tag list once on mount.
+  useEffect(() => {
+    if (!readOnly) fetchTags();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readOnly]);
+
+  // Debounced server-side search. 300ms is long enough that a normal
+  // typist fires one request per word rather than one per keystroke,
+  // short enough to still feel instant.
+  const tagQuery = includeTagQuery || manualTagQuery;
+  useEffect(() => {
+    if (readOnly) return;
+    const t = setTimeout(() => { fetchTags(tagQuery); }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tagQuery, readOnly]);
 
   // Fetch categories
   useEffect(() => {
@@ -169,37 +222,8 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       }
     };
 
-    const fetchTags = async () => {
-      try {
-        setLoadingTags(true);
-        const wpData = (window as any).INSTAREAD_DATA || {};
-        const baseUrl = wpData.siteUrl ? wpData.siteUrl : '';
-        const nonce = wpData.nonce || '';
-
-        const response = await fetch(`${baseUrl}/wp-json/instaread/v1/tags`, {
-          headers: {
-            'X-WP-Nonce': nonce
-          },
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          if (Array.isArray(data)) {
-            // Endpoint already orders count-DESC; keep that order.
-            setAvailableTags(data);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to fetch tags", err);
-      } finally {
-        setLoadingTags(false);
-      }
-    };
-
     if (!readOnly) {
       fetchCategories();
-      fetchTags();
     }
   }, [readOnly]);
 
@@ -1085,11 +1109,11 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                             />
                           </div>
                           {(() => {
-                            const shown = filterTags(availableTags, includeTagQuery);
+                            const shown = availableTags; // server-filtered via ?search=
                             if (shown.length === 0) {
                               return (
                                 <div className="p-2 text-sm text-gray-500 text-center">
-                                  {loadingTags ? "Loading..." : (availableTags.length === 0 ? "No tags found" : "No tags match that search")}
+                                  {loadingTags ? "Searching…" : "No tags match that search"}
                                 </div>
                               );
                             }
@@ -1332,11 +1356,11 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                             />
                           </div>
                           {(() => {
-                            const shown = filterTags(availableTags, manualTagQuery);
+                            const shown = availableTags; // server-filtered via ?search=
                             if (shown.length === 0) {
                               return (
                                 <div className="p-2 text-sm text-gray-500 text-center">
-                                  {loadingTags ? "Loading..." : (availableTags.length === 0 ? "No tags found" : "No tags match that search")}
+                                  {loadingTags ? "Searching…" : "No tags match that search"}
                                 </div>
                               );
                             }

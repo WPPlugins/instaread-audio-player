@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.2.23
+Stable tag: 1.2.24
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -160,6 +160,9 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.2.24 =
+* Fixes tag search in Content Coverage so it finds every tag on your site, not just your most-used ones. Searching now queries your site directly as you type, which matters for smaller tags such as a curated series.
 
 = 1.2.23 =
 * Adds a search box to the category and tag pickers in Content Coverage, so you can find an entry without scrolling long lists. Large sites now load the pickers faster, and clickable controls show the correct cursor throughout the dashboard.
@@ -329,6 +332,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.24 =
+Safe upgrade; no configuration changes required. Existing settings are preserved.
 
 = 1.2.23 =
 Safe upgrade; no configuration changes required. Existing settings are preserved.
