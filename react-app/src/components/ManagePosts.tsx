@@ -111,6 +111,27 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
   // order — most-used first is more useful than alphabetical here.
   const [availableTags, setAvailableTags] = useState<{ id: number, name: string, slug: string, count?: number }[]>([]);
   const [loadingTags, setLoadingTags] = useState(false);
+  // Search filter for the tag dropdowns. Radix Select has no built-in
+  // filtering, and publishers can have thousands of tags (wyofile: 13,302)
+  // — scrolling to find one is unusable, so we filter client-side over the
+  // capped list the endpoint returns.
+  const [includeTagQuery, setIncludeTagQuery] = useState("");
+  const [manualTagQuery, setManualTagQuery] = useState("");
+  // Same for categories — smaller lists than tags, but still long enough
+  // to scroll on a real publisher (wyofile: 116 categories).
+  const [includeCatQuery, setIncludeCatQuery] = useState("");
+  const [manualCatQuery, setManualCatQuery] = useState("");
+
+  // Shared by both the tag and category pickers — matches on display name
+  // or slug so "state of equality" and "state-of-equality" both work.
+  const filterTerms = <T extends { name: string; slug: string }>(list: T[], q: string): T[] => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return list;
+    return list.filter(t =>
+      t.name.toLowerCase().includes(needle) || t.slug.toLowerCase().includes(needle)
+    );
+  };
+  const filterTags = filterTerms;
 
   // Confirmation dialog for the "Disable everywhere" button (2026-09-16).
   // Bulk-untick is destructive-feeling — the customer loses their per-type
@@ -959,29 +980,45 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                     <div className="relative">
                       <Select
                         disabled={loadingCategories}
+                        onOpenChange={(open) => { if (!open) setIncludeCatQuery(""); }}
                         onValueChange={(slug) => {
                           if (slug && !includeSlugs.includes(slug)) {
                             const newSlugs = [...includeSlugs, slug];
                             setIncludeSlugs(newSlugs);
                             updateFormData("enable_specific", undefined, undefined, undefined, newSlugs, undefined);
                           }
+                          setIncludeCatQuery("");
                         }}
                       >
                         <SelectTrigger className="w-full h-[50px]">
                           <SelectValue placeholder={loadingCategories ? "Loading categories..." : "Select a category to include"} />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[200px]">
-                          {availableCategories.length > 0 ? (
-                            availableCategories.map(cat => (
+                        <SelectContent className="max-h-[260px]">
+                          <div className="sticky top-0 z-10 bg-white p-2 border-b border-gray-100">
+                            <Input
+                              autoFocus
+                              value={includeCatQuery}
+                              placeholder="Search categories…"
+                              onChange={(e) => setIncludeCatQuery(e.target.value)}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          {(() => {
+                            const shown = filterTerms(availableCategories, includeCatQuery);
+                            if (shown.length === 0) {
+                              return (
+                                <div className="p-2 text-sm text-gray-500 text-center">
+                                  {loadingCategories ? "Loading..." : (availableCategories.length === 0 ? "No categories found" : "No categories match that search")}
+                                </div>
+                              );
+                            }
+                            return shown.map(cat => (
                               <SelectItem key={cat.id} value={cat.slug} disabled={includeSlugs.includes(cat.slug)}>
                                 {cat.name}
                               </SelectItem>
-                            ))
-                          ) : (
-                            <div className="p-2 text-sm text-gray-500 text-center">
-                              {loadingCategories ? "Loading..." : "No categories found"}
-                            </div>
-                          )}
+                            ));
+                          })()}
                         </SelectContent>
                       </Select>
                     </div>
@@ -1023,29 +1060,45 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                     <div className="relative">
                       <Select
                         disabled={loadingTags}
+                        onOpenChange={(open) => { if (!open) setIncludeTagQuery(""); }}
                         onValueChange={(tag) => {
                           if (tag && !includeTags.includes(tag)) {
                             const newTags = [...includeTags, tag];
                             setIncludeTags(newTags);
                             updateFormData("enable_specific", undefined, undefined, undefined, undefined, undefined, undefined, newTags);
                           }
+                          setIncludeTagQuery("");
                         }}
                       >
                         <SelectTrigger className="w-full h-[50px]">
                           <SelectValue placeholder={loadingTags ? "Loading tags..." : "Select a tag to include"} />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[200px]">
-                          {availableTags.length > 0 ? (
-                            availableTags.map(tag => (
+                        <SelectContent className="max-h-[260px]">
+                          <div className="sticky top-0 z-10 bg-white p-2 border-b border-gray-100">
+                            <Input
+                              autoFocus
+                              value={includeTagQuery}
+                              placeholder="Search tags…"
+                              onChange={(e) => setIncludeTagQuery(e.target.value)}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          {(() => {
+                            const shown = filterTags(availableTags, includeTagQuery);
+                            if (shown.length === 0) {
+                              return (
+                                <div className="p-2 text-sm text-gray-500 text-center">
+                                  {loadingTags ? "Loading..." : (availableTags.length === 0 ? "No tags found" : "No tags match that search")}
+                                </div>
+                              );
+                            }
+                            return shown.map(tag => (
                               <SelectItem key={tag.id} value={tag.slug} disabled={includeTags.includes(tag.slug)}>
                                 {tag.name}{typeof tag.count === "number" ? ` (${tag.count})` : ""}
                               </SelectItem>
-                            ))
-                          ) : (
-                            <div className="p-2 text-sm text-gray-500 text-center">
-                              {loadingTags ? "Loading..." : "No tags found"}
-                            </div>
-                          )}
+                            ));
+                          })()}
                         </SelectContent>
                       </Select>
                     </div>
@@ -1174,29 +1227,45 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                     <div className="relative">
                       <Select
                         disabled={loadingCategories}
+                        onOpenChange={(open) => { if (!open) setManualCatQuery(""); }}
                         onValueChange={(slug) => {
                           if (slug && !manualPostSlugs.includes(slug)) {
                             const newSlugs = [...manualPostSlugs, slug];
                             setManualPostSlugs(newSlugs);
                             updateFormData("manual", undefined, newSlugs, undefined);
                           }
+                          setManualCatQuery("");
                         }}
                       >
                         <SelectTrigger className="w-full h-[50px]">
                           <SelectValue placeholder={loadingCategories ? "Loading categories..." : "Select a category to exclude"} />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[200px]">
-                          {availableCategories.length > 0 ? (
-                            availableCategories.map(cat => (
+                        <SelectContent className="max-h-[260px]">
+                          <div className="sticky top-0 z-10 bg-white p-2 border-b border-gray-100">
+                            <Input
+                              autoFocus
+                              value={manualCatQuery}
+                              placeholder="Search categories…"
+                              onChange={(e) => setManualCatQuery(e.target.value)}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          {(() => {
+                            const shown = filterTerms(availableCategories, manualCatQuery);
+                            if (shown.length === 0) {
+                              return (
+                                <div className="p-2 text-sm text-gray-500 text-center">
+                                  {loadingCategories ? "Loading..." : (availableCategories.length === 0 ? "No categories found" : "No categories match that search")}
+                                </div>
+                              );
+                            }
+                            return shown.map(cat => (
                               <SelectItem key={cat.id} value={cat.slug} disabled={manualPostSlugs.includes(cat.slug)}>
                                 {cat.name}
                               </SelectItem>
-                            ))
-                          ) : (
-                            <div className="p-2 text-sm text-gray-500 text-center">
-                              {loadingCategories ? "Loading..." : "No categories found"}
-                            </div>
-                          )}
+                            ));
+                          })()}
                         </SelectContent>
                       </Select>
                     </div>
@@ -1238,29 +1307,45 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                     <div className="relative">
                       <Select
                         disabled={loadingTags}
+                        onOpenChange={(open) => { if (!open) setManualTagQuery(""); }}
                         onValueChange={(tag) => {
                           if (tag && !manualTags.includes(tag)) {
                             const newTags = [...manualTags, tag];
                             setManualTags(newTags);
                             updateFormData("manual", undefined, undefined, undefined, undefined, undefined, newTags, undefined);
                           }
+                          setManualTagQuery("");
                         }}
                       >
                         <SelectTrigger className="w-full h-[50px]">
                           <SelectValue placeholder={loadingTags ? "Loading tags..." : "Select a tag to exclude"} />
                         </SelectTrigger>
-                        <SelectContent className="max-h-[200px]">
-                          {availableTags.length > 0 ? (
-                            availableTags.map(tag => (
+                        <SelectContent className="max-h-[260px]">
+                          <div className="sticky top-0 z-10 bg-white p-2 border-b border-gray-100">
+                            <Input
+                              autoFocus
+                              value={manualTagQuery}
+                              placeholder="Search tags…"
+                              onChange={(e) => setManualTagQuery(e.target.value)}
+                              onKeyDown={(e) => e.stopPropagation()}
+                              className="h-8 text-sm"
+                            />
+                          </div>
+                          {(() => {
+                            const shown = filterTags(availableTags, manualTagQuery);
+                            if (shown.length === 0) {
+                              return (
+                                <div className="p-2 text-sm text-gray-500 text-center">
+                                  {loadingTags ? "Loading..." : (availableTags.length === 0 ? "No tags found" : "No tags match that search")}
+                                </div>
+                              );
+                            }
+                            return shown.map(tag => (
                               <SelectItem key={tag.id} value={tag.slug} disabled={manualTags.includes(tag.slug)}>
                                 {tag.name}{typeof tag.count === "number" ? ` (${tag.count})` : ""}
                               </SelectItem>
-                            ))
-                          ) : (
-                            <div className="p-2 text-sm text-gray-500 text-center">
-                              {loadingTags ? "Loading..." : "No tags found"}
-                            </div>
-                          )}
+                            ));
+                          })()}
                         </SelectContent>
                       </Select>
                     </div>

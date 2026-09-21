@@ -29,16 +29,25 @@ class Instaread_Categories_Handler {
      * tag-grouped series (e.g. a publisher's multi-part run that spans
      * several categories) is impossible with categories alone.
      *
-     * `hide_empty => false` mirrors get_categories() above so a freshly
-     * created tag is pickable before it has posts. Ordered by count so the
-     * publisher's most-used tags surface first — sites commonly carry
-     * hundreds of tags versus a handful of categories.
+     * Returns the 300 most-used tags that actually have posts. See the
+     * inline note below for why this is capped and why it differs from
+     * get_categories().
      */
     public static function get_tags() {
+        // `number` caps the payload. wyofile has 13,302 tags — returning
+        // them all produced a multi-MB response that took seconds to
+        // render and froze the dropdown. 300 most-used covers every
+        // realistic targeting case; anything rarer is better expressed
+        // as a URL.
+        //
+        // hide_empty => TRUE (unlike get_categories above): a tag with
+        // zero posts can never match anything, and on a large site the
+        // unused ones are the bulk of the list.
         $tags = get_tags([
-            'hide_empty' => false,
+            'hide_empty' => true,
             'orderby'    => 'count',
             'order'      => 'DESC',
+            'number'     => 300,
         ]);
         $data = [];
         if (is_wp_error($tags) || !is_array($tags)) {
