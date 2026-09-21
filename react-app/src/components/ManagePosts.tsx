@@ -26,8 +26,10 @@ interface ManagePostsProps {
       endDate?: string;
     };
     manualSlugs?: string[];
+    manualTags?: string[];
     excludedUrls?: string[];
     includeSlugs?: string[];
+    includeTags?: string[];
     includeUrls?: string[];
   }) => void;
   onSubmit?: (data: {
@@ -39,8 +41,10 @@ interface ManagePostsProps {
       endDate?: string;
     };
     manualSlugs?: string[];
+    manualTags?: string[];
     excludedUrls?: string[];
     includeSlugs?: string[];
+    includeTags?: string[];
     includeUrls?: string[];
   }) => void;
   // Called when the "Enable On Content Types" checkbox row changes. Kept
@@ -81,6 +85,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
 
   // Manual post slugs (Categories) state
   const [manualPostSlugs, setManualPostSlugs] = useState<string[]>(managePostsData.manualSlugs || []);
+  const [manualTags, setManualTags] = useState<string[]>(managePostsData.manualTags || []);
   const [manualInputValue, setManualInputValue] = useState<string>("");
 
   // Excluded URLs state
@@ -91,12 +96,21 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
   // separate from manualSlugs/excludedUrls so a customer who toggles between
   // whitelist and blacklist modes doesn't lose either configuration.
   const [includeSlugs, setIncludeSlugs] = useState<string[]>(managePostsData.includeSlugs || []);
+  // Tags are a separate WP taxonomy from categories — a series grouped by
+  // tag (spanning several categories) can't be targeted by category at all.
+  const [includeTags, setIncludeTags] = useState<string[]>(managePostsData.includeTags || []);
   const [includeUrls, setIncludeUrls] = useState<string[]>(managePostsData.includeUrls || []);
   const [includeUrlInputValue, setIncludeUrlInputValue] = useState<string>("");
 
   // Categories state
   const [availableCategories, setAvailableCategories] = useState<{ id: number, name: string, slug: string }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
+
+  // Tags state. Sites often carry hundreds of tags (vs a handful of
+  // categories), so the endpoint returns them count-DESC and we keep that
+  // order — most-used first is more useful than alphabetical here.
+  const [availableTags, setAvailableTags] = useState<{ id: number, name: string, slug: string, count?: number }[]>([]);
+  const [loadingTags, setLoadingTags] = useState(false);
 
   // Confirmation dialog for the "Disable everywhere" button (2026-09-16).
   // Bulk-untick is destructive-feeling — the customer loses their per-type
@@ -134,8 +148,37 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       }
     };
 
+    const fetchTags = async () => {
+      try {
+        setLoadingTags(true);
+        const wpData = (window as any).INSTAREAD_DATA || {};
+        const baseUrl = wpData.siteUrl ? wpData.siteUrl : '';
+        const nonce = wpData.nonce || '';
+
+        const response = await fetch(`${baseUrl}/wp-json/instaread/v1/tags`, {
+          headers: {
+            'X-WP-Nonce': nonce
+          },
+          credentials: 'include'
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (Array.isArray(data)) {
+            // Endpoint already orders count-DESC; keep that order.
+            setAvailableTags(data);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch tags", err);
+      } finally {
+        setLoadingTags(false);
+      }
+    };
+
     if (!readOnly) {
       fetchCategories();
+      fetchTags();
     }
   }, [readOnly]);
 
@@ -158,6 +201,12 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       if (formData.managePosts.includeSlugs) {
         setIncludeSlugs(formData.managePosts.includeSlugs);
       }
+      if (formData.managePosts.includeTags) {
+        setIncludeTags(formData.managePosts.includeTags);
+      }
+      if (formData.managePosts.manualTags) {
+        setManualTags(formData.managePosts.manualTags);
+      }
       if (formData.managePosts.includeUrls) {
         setIncludeUrls(formData.managePosts.includeUrls);
       }
@@ -169,7 +218,8 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     date?: string;
     startDate?: string;
     endDate?: string;
-  }, slugs?: string[], urls?: string[], incSlugs?: string[], incUrls?: string[]) => {
+  }, slugs?: string[], urls?: string[], incSlugs?: string[], incUrls?: string[],
+     mTags?: string[], incTags?: string[]) => {
     const data: {
       option: PlayerActivationOption;
       dateRange?: {
@@ -179,8 +229,10 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
         endDate?: string;
       };
       manualSlugs?: string[];
+      manualTags?: string[];
       excludedUrls?: string[];
       includeSlugs?: string[];
+      includeTags?: string[];
       includeUrls?: string[];
     } = {
       option,
@@ -193,11 +245,13 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     if (option === "manual") {
       // Always include both arrays if they exist, or use current state if passed undefined
       data.manualSlugs = slugs !== undefined ? slugs : manualPostSlugs;
+      data.manualTags = mTags !== undefined ? mTags : manualTags;
       data.excludedUrls = urls !== undefined ? urls : excludedUrls;
     }
 
     if (option === "enable_specific") {
       data.includeSlugs = incSlugs !== undefined ? incSlugs : includeSlugs;
+      data.includeTags = incTags !== undefined ? incTags : includeTags;
       data.includeUrls = incUrls !== undefined ? incUrls : includeUrls;
     }
 
@@ -268,6 +322,20 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     const newSlugs = includeSlugs.filter(slug => slug !== slugToRemove);
     setIncludeSlugs(newSlugs);
     updateFormData("enable_specific", undefined, undefined, undefined, newSlugs, undefined);
+  };
+
+  // Tag handlers. updateFormData takes positional args — the two tag
+  // params are LAST (…, mTags, incTags) so existing call sites keep working.
+  const handleRemoveIncludeTag = (tagToRemove: string) => {
+    const newTags = includeTags.filter(t => t !== tagToRemove);
+    setIncludeTags(newTags);
+    updateFormData("enable_specific", undefined, undefined, undefined, undefined, undefined, undefined, newTags);
+  };
+
+  const handleRemoveManualTag = (tagToRemove: string) => {
+    const newTags = manualTags.filter(t => t !== tagToRemove);
+    setManualTags(newTags);
+    updateFormData("manual", undefined, undefined, undefined, undefined, undefined, newTags, undefined);
   };
 
   const handleRemoveIncludeUrl = (urlToRemove: string) => {
@@ -918,15 +986,79 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                       </Select>
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Pick one or more categories. Every post in the selected categories will have the player enabled. Leave empty if you only want to target individual URLs below.
+                      • Pick one or more categories. Every post in the selected categories will have the player enabled. Leave empty if you only want to target categories, tags or URLs below.
                     </p>
                   </div>
 
                   <div className="border-t border-gray-200 my-4"></div>
 
-                  {/* SECTION 2: INCLUDE URLS */}
+                  {/* SECTION 2: INCLUDE TAGS */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">2. Include Specific URLs</h3>
+                    <h3 className="text-sm font-semibold text-gray-700">2. Include Tags</h3>
+
+                    {includeTags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
+                        {includeTags.map((tag, index) => (
+                          <div
+                            key={index}
+                            className="inline-flex items-center gap-2 px-3 py-1 bg-purple-50 text-purple-700 rounded-full text-sm font-medium border border-purple-200"
+                          >
+                            <span>Tag: "{availableTags.find(t => t.slug === tag)?.name || tag}"</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveIncludeTag(tag)}
+                              className="hover:text-purple-900"
+                              title="Remove"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
+                                <circle cx="6" cy="6" r="6" fill="currentColor" opacity="0.2" />
+                                <path d="M8 4L4 8M4 4L8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Select
+                        disabled={loadingTags}
+                        onValueChange={(tag) => {
+                          if (tag && !includeTags.includes(tag)) {
+                            const newTags = [...includeTags, tag];
+                            setIncludeTags(newTags);
+                            updateFormData("enable_specific", undefined, undefined, undefined, undefined, undefined, undefined, newTags);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="w-full h-[50px]">
+                          <SelectValue placeholder={loadingTags ? "Loading tags..." : "Select a tag to include"} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[200px]">
+                          {availableTags.length > 0 ? (
+                            availableTags.map(tag => (
+                              <SelectItem key={tag.id} value={tag.slug} disabled={includeTags.includes(tag.slug)}>
+                                {tag.name}{typeof tag.count === "number" ? ` (${tag.count})` : ""}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="p-2 text-sm text-gray-500 text-center">
+                              {loadingTags ? "Loading..." : "No tags found"}
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      • Tags are separate from categories. Use this when a series spans several categories — every post carrying a selected tag gets the player. Most-used tags are listed first.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-200 my-4"></div>
+
+                  {/* SECTION 3: INCLUDE URLS */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-gray-700">3. Include Specific URLs</h3>
 
                     {/* Chips display for URLs */}
                     {includeUrls.length > 0 && (
@@ -1069,15 +1201,79 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                       </Select>
                     </div>
                     <p className="text-xs text-gray-500">
-                      • Pick one or more categories. Every post in the selected categories will have the player disabled. Leave empty if you only want to target individual URLs below.
+                      • Pick one or more categories. Every post in the selected categories will have the player disabled. Leave empty if you only want to target tags or individual URLs below.
                     </p>
                   </div>
 
                   <div className="border-t border-gray-200 my-4"></div>
 
-                  {/* SECTION 2: EXCLUDE URLS */}
+                  {/* SECTION 2: EXCLUDE TAGS */}
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-gray-700">2. Exclude Specific URLs</h3>
+                    <h3 className="text-sm font-semibold text-gray-700">2. Exclude Tags</h3>
+
+                    {manualTags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
+                        {manualTags.map((tag, index) => (
+                          <div
+                            key={index}
+                            className="inline-flex items-center gap-2 px-3 py-1 bg-purple-50 text-purple-700 rounded-full text-sm font-medium border border-purple-200"
+                          >
+                            <span>Tag: "{availableTags.find(t => t.slug === tag)?.name || tag}"</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveManualTag(tag)}
+                              className="hover:text-purple-900"
+                              title="Remove"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
+                                <circle cx="6" cy="6" r="6" fill="currentColor" opacity="0.2" />
+                                <path d="M8 4L4 8M4 4L8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Select
+                        disabled={loadingTags}
+                        onValueChange={(tag) => {
+                          if (tag && !manualTags.includes(tag)) {
+                            const newTags = [...manualTags, tag];
+                            setManualTags(newTags);
+                            updateFormData("manual", undefined, undefined, undefined, undefined, undefined, newTags, undefined);
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="w-full h-[50px]">
+                          <SelectValue placeholder={loadingTags ? "Loading tags..." : "Select a tag to exclude"} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[200px]">
+                          {availableTags.length > 0 ? (
+                            availableTags.map(tag => (
+                              <SelectItem key={tag.id} value={tag.slug} disabled={manualTags.includes(tag.slug)}>
+                                {tag.name}{typeof tag.count === "number" ? ` (${tag.count})` : ""}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <div className="p-2 text-sm text-gray-500 text-center">
+                              {loadingTags ? "Loading..." : "No tags found"}
+                            </div>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      • Tags are separate from categories. Every post carrying a selected tag will have the player disabled. Most-used tags are listed first.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-200 my-4"></div>
+
+                  {/* SECTION 3: EXCLUDE URLS */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-gray-700">3. Exclude Specific URLs</h3>
 
                     {/* Chips display for URLs */}
                     {excludedUrls.length > 0 && (

@@ -47,6 +47,11 @@ class Instaread_Rest_Routes {
             'callback'            => [Instaread_Categories_Handler::class, 'get_categories'],
             'permission_callback' => $perm,
         ]);
+        register_rest_route(self::NAMESPACE, '/tags', [
+            'methods'             => 'GET',
+            'callback'            => [Instaread_Categories_Handler::class, 'get_tags'],
+            'permission_callback' => $perm,
+        ]);
         // /sync accepts both GET and POST — the plugin's own admin UI
         // (Submitted.tsx / SettingsManager.tsx) fires GETs on load;
         // POST remains for parity in case a future flow needs it.

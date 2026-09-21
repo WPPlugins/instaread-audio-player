@@ -66,14 +66,21 @@ export interface FormData {
       startDate?: string;
       endDate?: string;
     };
-    // Blacklist mode ("manual"): categories + URLs to EXCLUDE.
+    // Blacklist mode ("manual"): categories + tags + URLs to EXCLUDE.
     manualSlugs?: string[];
+    // Tags are a SEPARATE WP taxonomy — has_category() never matches a tag,
+    // so a series grouped by tag needs its own list. Keys are camelCase to
+    // match the rest of the manage_posts blob (settings elsewhere are
+    // snake_case); Studio stores the blob opaquely, so a casing slip here
+    // loses the value silently on the next sync.
+    manualTags?: string[];
     excludedUrls?: string[];
     // Whitelist mode ("enable_specific"): categories + URLs to INCLUDE.
     // Player renders only for posts whose category or URL matches; everything
     // else is silent. Mirrors the manual/blacklist shape so the UI can reuse
     // the same input pattern.
     includeSlugs?: string[];
+    includeTags?: string[];
     includeUrls?: string[];
   };
   // Per-post-type enable map (2026-08-21). Keys are WP post-type slugs;

@@ -102,9 +102,10 @@ class InstareadPlayerInjector {
                 // shape but inverted: match → allow, miss → block.
 
                 $include_slugs = $manage_posts['includeSlugs'] ?? [];
+                $include_tags  = $manage_posts['includeTags'] ?? [];
                 $include_urls = $manage_posts['includeUrls'] ?? [];
 
-                if (empty($include_slugs) && empty($include_urls)) {
+                if (empty($include_slugs) && empty($include_tags) && empty($include_urls)) {
                     $this->log('Whitelist mode: no inclusions specified, BLOCKING player (nothing whitelisted)');
                     return false;
                 }
@@ -117,6 +118,25 @@ class InstareadPlayerInjector {
 
                         if (has_category($cat_slug, $post)) {
                             $this->log("Whitelist mode: matched Category '$cat_slug', ALLOWING player");
+                            return true;
+                        }
+                    }
+                }
+
+                // --- 1b. Check Tags ---
+                // Tags are a SEPARATE taxonomy from categories — has_category()
+                // never matches a tag. Publishers frequently group a series by
+                // tag rather than category (wyofile's "America 250" run is the
+                // `state-of-equality` tag, spread across history / photo-friday
+                // / featured categories), so category-only targeting can't
+                // express it at all.
+                if (!empty($include_tags)) {
+                    foreach ($include_tags as $tag_slug) {
+                        $tag_slug = trim($tag_slug);
+                        if (empty($tag_slug)) continue;
+
+                        if (has_tag($tag_slug, $post)) {
+                            $this->log("Whitelist mode: matched Tag '$tag_slug', ALLOWING player");
                             return true;
                         }
                     }
@@ -169,12 +189,14 @@ class InstareadPlayerInjector {
             case 'manual':
                 // For manual mode (Blacklist):
                 // 1. Check Categories (manualSlugs)
+                // 1b. Check Tags (manualTags)
                 // 2. Check URLs (excludedUrls)
 
                 $manual_slugs = $manage_posts['manualSlugs'] ?? [];
+                $manual_tags  = $manage_posts['manualTags'] ?? [];
                 $excluded_urls = $manage_posts['excludedUrls'] ?? [];
-                
-                if (empty($manual_slugs) && empty($excluded_urls)) {
+
+                if (empty($manual_slugs) && empty($manual_tags) && empty($excluded_urls)) {
                     $this->log('Manual mode (Blacklist): no exclusions specified, allowing all');
                     return true;
                 }
@@ -187,6 +209,21 @@ class InstareadPlayerInjector {
 
                         if (has_category($cat_slug, $post)) {
                             $this->log("Manual mode (Blacklist): matched Category '$cat_slug', BLOCKING player");
+                            return false;
+                        }
+                    }
+                }
+
+                // --- 1b. Check Tags ---
+                // Mirrors the whitelist tag check; see the note there on why
+                // has_category() alone can't express a tag-grouped series.
+                if (!empty($manual_tags)) {
+                    foreach ($manual_tags as $tag_slug) {
+                        $tag_slug = trim($tag_slug);
+                        if (empty($tag_slug)) continue;
+
+                        if (has_tag($tag_slug, $post)) {
+                            $this->log("Manual mode (Blacklist): matched Tag '$tag_slug', BLOCKING player");
                             return false;
                         }
                     }

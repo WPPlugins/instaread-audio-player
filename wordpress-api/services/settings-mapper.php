@@ -188,6 +188,17 @@ class Instaread_Settings_Mapper {
                 $manage_posts_settings['dateRange']['endDate'] = sanitize_text_field($manage_posts['dateRange']['endDate']);
             }
         }
+        // NB: manage_posts keys are camelCase (manualSlugs / includeSlugs /
+        // manualTags / includeTags), unlike the snake_case used elsewhere in
+        // settings. Studio stores the blob opaquely and sync-logic copies it
+        // back verbatim, so a casing slip here silently loses the value on
+        // the next sync rather than erroring.
+        if (!empty($manage_posts['manualTags']) && is_array($manage_posts['manualTags'])) {
+            $manage_posts_settings['manualTags'] = array_map('sanitize_text_field', $manage_posts['manualTags']);
+        }
+        if (!empty($manage_posts['includeTags']) && is_array($manage_posts['includeTags'])) {
+            $manage_posts_settings['includeTags'] = array_map('sanitize_text_field', $manage_posts['includeTags']);
+        }
         if (!empty($manage_posts['manualSlugs']) && is_array($manage_posts['manualSlugs'])) {
             $manage_posts_settings['manualSlugs'] = array_map('sanitize_text_field', $manage_posts['manualSlugs']);
         }
