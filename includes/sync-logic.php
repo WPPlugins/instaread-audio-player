@@ -34,8 +34,13 @@ class InstareadSync {
 
         $api_url = self::get_remote_api_url() . '/' . $publication;
 
+        // This one MUST stay blocking: the JSON body is decoded below to refresh
+        // local settings, so there is something to wait for. But it is reachable
+        // from a page request (WP-Cron fires inside one when the host has no
+        // system cron), so the budget is trimmed 15s -> 8s. A slow Instaread
+        // response should degrade the sync, never the site.
         $response = wp_remote_get($api_url, [
-            'timeout' => 15,
+            'timeout' => 8,
             'headers' => [
                 'Accept' => 'application/json',
             ]

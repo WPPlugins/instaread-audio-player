@@ -258,17 +258,24 @@ function instaread_notify_on_status_transition($new_status, $old_status, $post) 
     // --- Send to Instaread API (server-to-server) ---
     $endpoint = 'https://player-api.instaread.co/api/player/process/wordpress';
 
+    // FIRE-AND-FORGET: this runs inside the editor's save request via
+    // transition_post_status, so a blocking call makes wp-admin wait on us.
+    // It previously defaulted to blocking with a 15s timeout — every republish
+    // of an already-published post stalled the editor for up to 15 seconds, and
+    // enough concurrent saves could exhaust the PHP-FPM worker pool and take the
+    // whole admin panel down while the (cached) front end stayed fine.
+    // Nothing here consumes the response — the result was read into $code and
+    // discarded — so there is nothing to wait for. Matches the activation ping
+    // in instaread.php, which is already non-blocking for the same reason.
     $response = wp_remote_post($endpoint, [
         'headers'   => ['Content-Type' => 'application/json'],
         'body'      => wp_json_encode($payload),
-        'timeout'   => 15,
+        'timeout'   => 5,        // connect/handshake budget only; we do not await the body
         'sslverify' => true,
+        'blocking'  => false,    // editor save must never wait on Instaread
     ]);
 
-    if (is_wp_error($response)) {
-    } else {
-        $code = wp_remote_retrieve_response_code($response);
-    }
+    unset($response); // non-blocking: no usable response to inspect
 }
 
 
