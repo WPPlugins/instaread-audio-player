@@ -538,8 +538,20 @@ class InstareadPlayerInjector {
         //   data-nitro-exclude         — NitroPack: don't proxy this script through
         //                                its CDN, which would delay picking up new
         //                                builds and serve stale modules.
+        //   data-perfmatters-exclude-defer="1"
+        //   data-perfmatters-exclude="1"
+        //                              — Perfmatters: don't defer, and don't hold
+        //                                the script in "Delay JavaScript". That
+        //                                feature rewrites `type="module"` to
+        //                                `data-perfmatters-type="module"` and only
+        //                                replays the script after the FIRST user
+        //                                interaction, so the player stayed blank
+        //                                until the reader scrolled or tapped —
+        //                                most visible on mobile, where the slot
+        //                                sits below the fold (reported by
+        //                                redcarpet-fashionawards, 2026-10-09).
         printf(
-            '<script type="module" async data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude src="%s"></script>' . "\n",
+            '<script type="module" async data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude data-perfmatters-exclude-defer="1" data-perfmatters-exclude="1" src="%s"></script>' . "\n",
             esc_url($script_url)
         );
     }
