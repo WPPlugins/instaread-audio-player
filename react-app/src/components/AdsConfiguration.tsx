@@ -1,6 +1,7 @@
 import { Share2, Download, Copy, ShieldCheck, CheckCircle, Loader2, AlertCircle, ExternalLink } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { FormData } from '@/types';
+import { diffAdsTxt, type AdsTxtDiff } from '@/utils/ads-txt-diff';
 import { API_BASE_URL } from '@/constants';
 import { Button } from '@/components/ui/button';
 
@@ -18,6 +19,12 @@ export default function AdsConfiguration({ formData, readOnly = false }: AdsConf
     const [adsTxtUrl, setAdsTxtUrl] = useState<string | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
+    // Result of comparing our required ads.txt against the one live on this
+    // site. null until checked; publishers transcribe these by hand and a
+    // dropped digit silently stops that ad system verifying the inventory.
+    const [liveDiff, setLiveDiff] = useState<AdsTxtDiff | null>(null);
+    const [checking, setChecking] = useState<boolean>(false);
+    const [checkError, setCheckError] = useState<string | null>(null);
 
     useEffect(() => {
         const getAdsConfigAndContent = async () => {
@@ -108,6 +115,42 @@ export default function AdsConfiguration({ formData, readOnly = false }: AdsConf
             }
         }
         setTimeout(() => setCopyStatus(null), 2000);
+    };
+
+    /**
+     * Fetch /ads.txt from this site and compare it with what we require.
+     *
+     * Same-origin from wp-admin, so no CORS and no backend round trip — the
+     * publisher sees their own file checked against ours. Read-only: ads.txt
+     * must sit at the domain root, which WordPress does not own, so we can
+     * only report, never write.
+     */
+    const handleVerifyLive = async () => {
+        setChecking(true);
+        setCheckError(null);
+        setLiveDiff(null);
+        try {
+            const res = await fetch(`${window.location.origin}/ads.txt`, { cache: 'no-store' });
+            if (!res.ok) {
+                setCheckError(
+                    res.status === 404
+                        ? 'No ads.txt found at the root of this domain. Download the file below and upload it there.'
+                        : `Could not read /ads.txt (HTTP ${res.status}).`,
+                );
+                return;
+            }
+            const live = await res.text();
+            // A missing file sometimes returns the themed 404 page with a 200.
+            if (/<html/i.test(live.slice(0, 400))) {
+                setCheckError('The /ads.txt URL returned a web page rather than a text file. Please check it is uploaded to the domain root.');
+                return;
+            }
+            setLiveDiff(diffAdsTxt(adsTxtContent, live));
+        } catch (e) {
+            setCheckError('Could not reach /ads.txt from this page.');
+        } finally {
+            setChecking(false);
+        }
     };
 
     const handleDownloadAdsTxt = () => {
@@ -223,8 +266,80 @@ export default function AdsConfiguration({ formData, readOnly = false }: AdsConf
                                 <Download className="w-3.5 h-3.5" />
                                 Download
                             </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={loading || !!error || !adsTxtContent || checking}
+                                onClick={handleVerifyLive}
+                                className="gap-1.5 text-xs font-bold"
+                            >
+                                {checking
+                                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    : <ShieldCheck className="w-3.5 h-3.5" />}
+                                Check my ads.txt
+                            </Button>
                         </div>
                     </div>
+
+                    {checkError && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-semibold text-amber-800">
+                            {checkError}
+                        </div>
+                    )}
+
+                    {liveDiff && (
+                        <div className={`rounded-xl border p-4 text-xs ${liveDiff.ok ? 'border-green-200 bg-green-50' : 'border-amber-200 bg-amber-50'}`}>
+                            <div className="flex items-center gap-2 font-bold">
+                                {liveDiff.ok
+                                    ? <CheckCircle className="w-4 h-4 text-green-600" />
+                                    : <AlertCircle className="w-4 h-4 text-amber-600" />}
+                                <span className={liveDiff.ok ? 'text-green-800' : 'text-amber-800'}>
+                                    {liveDiff.ok
+                                        ? `All ${liveDiff.matchedCount} required entries are live and correct.`
+                                        : `${liveDiff.matchedCount} correct · ${liveDiff.mistyped.length} mistyped · ${liveDiff.missing.length} missing`}
+                                </span>
+                            </div>
+
+                            {!liveDiff.ok && (
+                                <p className="mt-2 font-semibold text-amber-900">
+                                    Easiest fix: use Copy or Download above and replace your ads.txt, rather than
+                                    editing these lines by hand.
+                                </p>
+                            )}
+
+                            {liveDiff.mistyped.length > 0 && (
+                                <div className="mt-3 space-y-2">
+                                    <p className="font-bold text-amber-900">Values that do not match ours</p>
+                                    {liveDiff.mistyped.map((m, i) => (
+                                        <div key={`m${i}`} className="rounded-lg border border-amber-200 bg-white p-2 font-mono text-[11px] leading-relaxed">
+                                            <div className="font-sans font-bold text-gray-700">{m.ours.domain}</div>
+                                            <div className="text-green-700 break-all">ours: {m.ours.raw}</div>
+                                            <div className="text-red-700 break-all">yours: {m.theirs.raw}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {liveDiff.missing.length > 0 && (
+                                <div className="mt-3 space-y-1">
+                                    <p className="font-bold text-amber-900">Missing from your ads.txt</p>
+                                    {liveDiff.missing.map((m, i) => (
+                                        <div key={`x${i}`} className="rounded-lg border border-red-200 bg-white p-2 font-mono text-[11px] break-all text-red-700">
+                                            {m.raw}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            {liveDiff.extra.length > 0 && (
+                                <p className="mt-3 text-[11px] font-semibold text-gray-500">
+                                    {liveDiff.extra.length} other entr{liveDiff.extra.length === 1 ? 'y' : 'ies'} in your file
+                                    are not ours — those are left alone.
+                                </p>
+                            )}
+                        </div>
+                    )}
 
                     <div className="bg-gray-50 rounded-xl border border-gray-100 p-8 relative group shadow-inner min-h-[240px] flex items-center justify-center">
                         {loading ? (
