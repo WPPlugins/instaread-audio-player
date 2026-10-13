@@ -15,6 +15,8 @@ declare global {
     INSTAREAD_DATA?: {
       pluginUrl?: string;
       siteUrl?: string;
+      /** Public site root from home_url(), including any subdirectory. */
+      homeUrl?: string;
       nonce?: string;
       assetsBaseUrl?: string;
       audioBaseUrl?: string;

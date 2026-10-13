@@ -1,7 +1,7 @@
 import { Share2, Download, Copy, ShieldCheck, CheckCircle, Loader2, AlertCircle, ExternalLink } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { FormData } from '@/types';
-import { diffAdsTxt, type AdsTxtDiff } from '@/utils/ads-txt-diff';
+import { diffAdsTxt, adsTxtCandidateUrls, type AdsTxtDiff } from '@/utils/ads-txt-diff';
 import { API_BASE_URL } from '@/constants';
 import { Button } from '@/components/ui/button';
 
@@ -130,19 +130,32 @@ export default function AdsConfiguration({ formData, readOnly = false }: AdsConf
         setCheckError(null);
         setLiveDiff(null);
         try {
-            const res = await fetch(`${window.location.origin}/ads.txt`, { cache: 'no-store' });
-            if (!res.ok) {
-                setCheckError(
-                    res.status === 404
-                        ? 'No ads.txt found at the root of this domain. Download the file below and upload it there.'
-                        : `Could not read /ads.txt (HTTP ${res.status}).`,
-                );
-                return;
+            // Try the domain root first, then beside a subdirectory WordPress
+            // install — some publishers keep it there and the root 404s.
+            const urls = adsTxtCandidateUrls(
+                window.location.origin,
+                window.INSTAREAD_DATA?.homeUrl,
+            );
+
+            let live: string | null = null;
+            let lastStatus = 0;
+            for (const url of urls) {
+                const res = await fetch(url, { cache: 'no-store' });
+                lastStatus = res.status;
+                if (!res.ok) continue;
+                const body = await res.text();
+                // A missing file often returns the themed 404 page with a 200.
+                if (/<html/i.test(body.slice(0, 400))) continue;
+                live = body;
+                break;
             }
-            const live = await res.text();
-            // A missing file sometimes returns the themed 404 page with a 200.
-            if (/<html/i.test(live.slice(0, 400))) {
-                setCheckError('The /ads.txt URL returned a web page rather than a text file. Please check it is uploaded to the domain root.');
+
+            if (live === null) {
+                setCheckError(
+                    lastStatus === 404 || lastStatus === 0
+                        ? `No ads.txt found at ${urls.join(' or ')}. Download the file below and upload it to your domain root.`
+                        : `Could not read your ads.txt (HTTP ${lastStatus}).`,
+                );
                 return;
             }
             setLiveDiff(diffAdsTxt(adsTxtContent, live));

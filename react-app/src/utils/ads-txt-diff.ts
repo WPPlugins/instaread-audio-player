@@ -122,3 +122,31 @@ export function diffAdsTxt(ourContent: string, liveContent: string): AdsTxtDiff 
         ok: missing.length === 0 && mistyped.length === 0,
     };
 }
+
+/**
+ * Where this site's ads.txt might live, best candidate first.
+ *
+ * The IAB spec puts it at the host root, and that stays preferred. But a
+ * WordPress install in a subdirectory commonly keeps it beside that install —
+ * one publisher serves `/b/ads.txt` and 404s at the root — and reporting all
+ * 241 of their entries as missing is both wrong and alarming.
+ *
+ * `homeUrl` comes from WordPress's own `home_url()`, so the subdirectory is
+ * whatever this site actually uses. No paths are invented.
+ */
+export function adsTxtCandidateUrls(origin: string, homeUrl?: string): string[] {
+    const urls = [`${origin.replace(/\/+$/, '')}/ads.txt`];
+    try {
+        if (homeUrl) {
+            const u = new URL(homeUrl);
+            const path = u.pathname.replace(/\/+$/, '');
+            if (path && path !== '/') {
+                const withPath = `${u.origin}${path}/ads.txt`;
+                if (!urls.includes(withPath)) urls.push(withPath);
+            }
+        }
+    } catch {
+        // A malformed home_url is not worth failing the check over.
+    }
+    return urls;
+}
