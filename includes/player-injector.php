@@ -550,8 +550,24 @@ class InstareadPlayerInjector {
         //                                most visible on mobile, where the slot
         //                                sits below the fold (reported by
         //                                redcarpet-fashionawards, 2026-10-09).
+        //   crossorigin                — REQUIRED, not cosmetic. A
+        //                                `type="module"` script is always
+        //                                fetched in CORS mode. Several hosts
+        //                                auto-emit `<link rel="preload"
+        //                                as="script">` for it WITHOUT
+        //                                crossorigin, which fetches in no-cors
+        //                                mode; the browser then reuses that
+        //                                cached response for the module, it
+        //                                fails the CORS check, and the module
+        //                                NEVER EXECUTES — the player element
+        //                                stays empty with no error beyond a
+        //                                preload warning (notyouraverageamerican,
+        //                                2026-10-15). Declaring it here makes
+        //                                both requests the same mode. S3 already
+        //                                returns `Access-Control-Allow-Origin: *`,
+        //                                so this is safe for every partner.
         printf(
-            '<script type="module" async data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude data-perfmatters-exclude-defer="1" data-perfmatters-exclude="1" src="%s"></script>' . "\n",
+            '<script type="module" async crossorigin data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude data-perfmatters-exclude-defer="1" data-perfmatters-exclude="1" src="%s"></script>' . "\n",
             esc_url($script_url)
         );
     }

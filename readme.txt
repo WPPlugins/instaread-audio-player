@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.2.28
+Stable tag: 1.2.29
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -160,6 +160,9 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.2.29 =
+* Fixes an issue where the audio player could stay blank on sites that preload scripts, by making the player script's loading behaviour consistent across hosting and optimization setups.
 
 = 1.2.28 =
 * The ads.txt check now also looks beside your WordPress install, so sites that keep ads.txt in a subdirectory are read correctly instead of reported as empty.
@@ -344,6 +347,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.29 =
+Recommended if your player area appears blank. Safe upgrade; existing settings are preserved and no configuration changes are required.
 
 = 1.2.28 =
 Improves the ads.txt check for sites running WordPress in a subdirectory. Safe upgrade; existing settings are preserved and no configuration changes are required.
