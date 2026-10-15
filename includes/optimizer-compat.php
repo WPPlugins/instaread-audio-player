@@ -124,9 +124,40 @@ function instaread_register_optimizer_exclusions() {
     }
 
     // --- Hummingbird (WPMU Dev) ---
+    // Covers MINIFICATION only. Hummingbird's "Delay JavaScript" is a separate
+    // feature that never consults this filter — see
+    // instaread_hummingbird_exclude_from_delay_js() below for that half.
     add_filter('wphb_minify_resource', function ($minify, $handle) {
         return strpos((string) $handle, 'instaread') !== false ? false : $minify;
     }, 10, 2);
+
+    // --- Perfmatters ---
+    // The data-perfmatters-exclude* attributes on our tag are NOT the
+    // documented mechanism — Perfmatters exposes exclusions through settings,
+    // "quick exclusions", and this filter. Keep the attributes (harmless, and
+    // some builds read them) but register the supported hook as well.
+    //
+    // Why this is the mobile bug: the delay loader holds every script until a
+    // user interaction (keydown/mousedown/mousemove/wheel/touch*) or a ~15s
+    // timer. On desktop an incidental mousemove releases it almost at once, so
+    // the player looks fine. On mobile there is no mousemove — nothing fires
+    // until the reader deliberately touches the screen, and our slot is below
+    // the fold, so it stays blank (redcarpet-fashionawards, 2026-10-09;
+    // reconfirmed 2026-10-16).
+    //
+    // Filter contract per Perfmatters docs: receives an array of delayed
+    // script identifiers, return it with ours removed.
+    add_filter('perfmatters_delayed_scripts', function ($scripts) use ($pattern) {
+        if (!is_array($scripts)) {
+            return $scripts;
+        }
+        foreach ($scripts as $key => $script) {
+            if (is_string($script) && strpos($script, $pattern) !== false) {
+                unset($scripts[$key]);
+            }
+        }
+        return array_values($scripts);
+    });
 
     // --- NitroPack ---
     instaread_add_array_exclusion('nitropack_js_exclude_patterns', $pattern);
@@ -151,7 +182,179 @@ function instaread_register_optimizer_exclusions() {
         $tag = preg_replace('/\s+crossorigin="[^"]*"/', '', $tag);
         return $tag;
     }, PHP_INT_MAX, 2);
+
+    // --- Delay-JS type-rewrite repair (defensive) ---
+    // Several optimizers "delay" a script by rewriting its `type` to a private
+    // value and stashing the real one in a data attribute, replaying it after
+    // the first user interaction. A tag with an unrecognized `type` is inert —
+    // the browser neither fetches nor executes it — and our custom element
+    // registers on module execution, so it misses its upgrade window and the
+    // slot stays blank. On mobile that is near-permanent: the release is tied
+    // to touch/mousemove, and our slot sits below the fold.
+    //
+    // The filters and settings exclusions above are the primary fix. This is
+    // the fallback for when one does not land (older build, different option
+    // key, multisite, settings reset): restore the real type from whichever
+    // data attribute the optimizer parked it in.
+    //
+    //   Hummingbird  type="wphb-delay-type"  data-wphb-type="module"
+    //   Perfmatters  type="pmdelayedscript"  data-perfmatters-type="module"
+    //
+    // Only fires on OUR tags, so a customer's deliberate delay of any other
+    // script is untouched.
+    add_filter('script_loader_tag', function ($tag, $handle) use ($pattern) {
+        $tag = (string) $tag;
+        if (strpos($tag, $pattern) === false) {
+            return $tag;
+        }
+
+        $delayers = [
+            'wphb-delay-type' => 'data-wphb-type',
+            'pmdelayedscript' => 'data-perfmatters-type',
+        ];
+
+        foreach ($delayers as $delayed_type => $stash_attr) {
+            if (strpos($tag, $delayed_type) === false) {
+                continue;
+            }
+            // Recover the original type, defaulting to module (what we emit).
+            $original = 'module';
+            if (preg_match('/\s' . preg_quote($stash_attr, '/') . '=["\']([^"\']+)["\']/', $tag, $m)) {
+                $original = $m[1];
+            }
+            $tag = preg_replace(
+                '/\stype=["\']' . preg_quote($delayed_type, '/') . '["\']/',
+                ' type="' . esc_attr($original) . '"',
+                $tag
+            );
+            $tag = preg_replace('/\s' . preg_quote($stash_attr, '/') . '=["\'][^"\']*["\']/', '', $tag);
+        }
+
+        return $tag;
+    }, PHP_INT_MAX, 2);
 }
+
+/**
+ * Exclude the Instaread player script from Hummingbird's "Delay JavaScript".
+ *
+ * WHY THIS WRITES TO ANOTHER PLUGIN'S SETTINGS
+ * --------------------------------------------
+ * Every other optimizer in this file is handled with a filter, which is
+ * declarative and persists nothing. Hummingbird's delay-JS offers no such
+ * filter: its exclusion list lives only in stored settings, read directly by
+ * the page parser. Writing to that list is the ONLY way to self-exclude.
+ *
+ * WHAT GOES WRONG WITHOUT IT
+ * --------------------------
+ * Delay-JS rewrites our tag's `type`:
+ *
+ *     emitted:  <script type="module"           async crossorigin src="…">
+ *     served:   <script type="wphb-delay-type" data-wphb-type="module" …>
+ *
+ * A script with an unrecognized `type` is inert — the browser neither fetches
+ * nor executes it, so the request never appears in the Network panel at all.
+ * Hummingbird intends to restore the real type on first user interaction, but
+ * our custom element registers on module execution and misses its upgrade
+ * window, so the player slot stays blank. Same failure mode as Perfmatters
+ * (see player-injector.php), except Perfmatters honors an opt-out ATTRIBUTE
+ * and Hummingbird does not — hence this settings-level approach.
+ * (notyouraverageamerican, 2026-10-16.)
+ *
+ * SAFETY
+ * ------
+ *   - No-ops entirely unless Hummingbird is active AND delay_js is enabled.
+ *   - ADDITIVE ONLY. Never removes or reorders the customer's own entries.
+ *   - Idempotent: re-running makes no further writes, so no option churn and
+ *     no autoload bloat on every page load.
+ *   - Writes at most once per settings state; a short-circuit on the
+ *     already-present check means the steady-state cost is two array reads.
+ *   - Wrapped in try/catch — a Hummingbird API change must never break the
+ *     host site.
+ *
+ * Hooked late on `init` so Hummingbird's classes are certain to be loaded.
+ */
+function instaread_hummingbird_exclude_from_delay_js() {
+    try {
+        if (!class_exists('Hummingbird\\Core\\Settings')) {
+            return;
+        }
+
+        $settings = 'Hummingbird\\Core\\Settings';
+        if (!method_exists($settings, 'get_setting') || !method_exists($settings, 'update_setting')) {
+            return;
+        }
+
+        // Only act when Delay JavaScript is actually switched on. If the
+        // customer never enabled it there is nothing to exclude from, and we
+        // should not touch their settings.
+        $delay_enabled = call_user_func([$settings, 'get_setting'], 'delay_js', 'minify');
+        if (empty($delay_enabled)) {
+            return;
+        }
+
+        $changed = false;
+
+        // 1) Keyword exclusions — a newline-separated STRING in Hummingbird's
+        //    schema ('delay_js_exclusions' => ''). Matching is substring-based,
+        //    so the bare pattern covers both the S3 script and the player API.
+        $keywords = call_user_func([$settings, 'get_setting'], 'delay_js_exclusions', 'minify');
+        if (!is_string($keywords)) {
+            $keywords = '';
+        }
+        $lines = preg_split('/\r\n|\r|\n/', $keywords, -1, PREG_SPLIT_NO_EMPTY);
+        if (!is_array($lines)) {
+            $lines = [];
+        }
+        $lines = array_map('trim', $lines);
+        if (!in_array(INSTAREAD_SCRIPT_EXCLUDE_PATTERN, $lines, true)) {
+            $lines[] = INSTAREAD_SCRIPT_EXCLUDE_PATTERN;
+            call_user_func(
+                [$settings, 'update_setting'],
+                'delay_js_exclusions',
+                implode("\n", $lines),
+                'minify'
+            );
+            $changed = true;
+        }
+
+        // 2) File exclusions — an ARRAY in Hummingbird's schema
+        //    ('delay_js_files_exclusion' => array()). Belt and braces: some
+        //    Hummingbird builds consult this list rather than the keywords.
+        $files = call_user_func([$settings, 'get_setting'], 'delay_js_files_exclusion', 'minify');
+        if (!is_array($files)) {
+            $files = [];
+        }
+        if (!in_array(INSTAREAD_SCRIPT_EXCLUDE_PATTERN, $files, true)) {
+            $files[] = INSTAREAD_SCRIPT_EXCLUDE_PATTERN;
+            call_user_func(
+                [$settings, 'update_setting'],
+                'delay_js_files_exclusion',
+                $files,
+                'minify'
+            );
+            $changed = true;
+        }
+
+        // Clear Hummingbird's generated asset cache so pages stop serving the
+        // rewritten tag immediately rather than at natural cache expiry.
+        if ($changed && class_exists('Hummingbird\\Core\\Utils')) {
+            $utils = 'Hummingbird\\Core\\Utils';
+            if (method_exists($utils, 'get_module')) {
+                try {
+                    $minify = call_user_func([$utils, 'get_module'], 'minify');
+                    if (is_object($minify) && method_exists($minify, 'clear_cache')) {
+                        $minify->clear_cache(false);
+                    }
+                } catch (\Throwable $e) {
+                    // non-fatal — the exclusion is written either way
+                }
+            }
+        }
+    } catch (\Throwable $e) {
+        // A Hummingbird API change must never break the host site's load.
+    }
+}
+add_action('init', 'instaread_hummingbird_exclude_from_delay_js', 99);
 
 /**
  * Detect plugin upgrade and clear stale JS-minify caches once per version

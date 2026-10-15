@@ -566,6 +566,14 @@ class InstareadPlayerInjector {
         //                                both requests the same mode. S3 already
         //                                returns `Access-Control-Allow-Origin: *`,
         //                                so this is safe for every partner.
+        //
+        // NOT handled by an attribute: Hummingbird (WPMU DEV) "Delay
+        // JavaScript". It rewrites type="module" to type="wphb-delay-type",
+        // which makes the tag inert, and it honors no opt-out attribute — its
+        // exclusions live in stored settings. See
+        // instaread_hummingbird_exclude_from_delay_js() in optimizer-compat.php
+        // for the settings write, plus a script_loader_tag repair filter as a
+        // fallback (notyouraverageamerican, 2026-10-16).
         printf(
             '<script type="module" async crossorigin data-cfasync="false" data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-nitro-exclude data-perfmatters-exclude-defer="1" data-perfmatters-exclude="1" src="%s"></script>' . "\n",
             esc_url($script_url)
