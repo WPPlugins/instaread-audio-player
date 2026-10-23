@@ -26,7 +26,8 @@ export default function PlayerMetrics({ formData }: PlayerMetricsProps) {
 
                 // Extract domain from URL and normalize it to get the correct provider ID
                 const rawProvider = extractDomain(formData.websiteUrl || "");
-                const provider = rawProvider; // Use raw domain as provider (no normalization)
+                // thirdparty.provider is stored normalized (e.g. techie-burner.com → "techieburner"), so the raw domain misses hyphenated/dotted names
+                const provider = normalizePublication(rawProvider);
 
                 if (!provider) {
                     throw new Error("Website URL is required to fetch player metrics.");

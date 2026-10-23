@@ -476,6 +476,32 @@ class InstareadPlayerInjector {
         }
         wp_enqueue_style('instaread-player');
         wp_add_inline_style('instaread-player', $css);
+
+        // Roboto for the disclaimer, so it matches the player's own
+        // "Listen to this article" face.
+        //
+        // The player declares @font-face against
+        // static.dwcdn.net/.../roboto_400.woff2, which serves NO
+        // Access-Control-Allow-Origin. Webfonts are CORS-gated, so that URL
+        // works inside the player iframe (same origin as that document) but is
+        // BLOCKED from the publisher's page — setting `font-family: Roboto`
+        // alone silently fell through to the theme's serif (ithacavoice,
+        // 2026-10-23). Google's copy of the same typeface sends `ACAO: *`.
+        //
+        // Only loaded when a disclaimer will actually render, so sites without
+        // one pay nothing. `display=swap` keeps it off the critical path.
+        if (
+            !empty($this->settings['disclaimer_enabled'])
+            && !empty($this->settings['disclaimer_text'])
+            && !wp_style_is('instaread-roboto', 'enqueued')
+        ) {
+            wp_enqueue_style(
+                'instaread-roboto',
+                'https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;1,400&display=swap',
+                [],
+                null
+            );
+        }
     }
 
     /**
@@ -734,7 +760,17 @@ class InstareadPlayerInjector {
         $publication = instaread_normalize_publication($publicationRaw);
         $player_type = $this->settings['player_type'];
         $color = $this->settings['color'];
-        $slot_css = $this->settings['slot_css'];
+        // Neutralise themes that space every direct child of the content
+        // container. Newspack ships
+        //   `.entry .entry-content > * { margin: 32px 0; max-width: 100% }`
+        // which wrapped the player in 32px of dead space top and bottom
+        // (ithacavoice, 2026-10-23). That rule is 0-2-0 with no !important, so
+        // an inline margin beats it; only the margin is reset, max-width and
+        // everything else the theme sets are left alone.
+        //
+        // Prepended, so a partner's own `slot_css` still wins if they set a
+        // margin deliberately.
+        $slot_css = 'margin:0;' . $this->settings['slot_css'];
         $show_attribution = !empty($this->settings['show_attribution']) ? 'true' : 'false';
 
         // Get per-post voice if set
@@ -770,7 +806,19 @@ class InstareadPlayerInjector {
         // Add disclaimer if enabled
         if ($this->settings['disclaimer_enabled'] && !empty($this->settings['disclaimer_text'])) {
             $html .= sprintf(
-                '<p class="instaread-disclaimer" style="font-size: 13px; color: %s; margin-top: 8px; text-align: center; word-wrap: break-word;">%s</p>',
+                // `margin` is written in full (not just margin-top) because some
+                // themes space every direct child of the content container —
+                // Newspack ships `.entry .entry-content > * { margin: 32px 0 }`,
+                // which added 32px above AND below the disclaimer. An inline
+                // style beats that rule (0-2-0, no !important) without needing
+                // !important here.
+                // Roboto matches the player UI (the iframe loads
+                // roboto_400.woff2 from player_layout_config.font_url), but
+                // that webfont lives INSIDE the iframe — the disclaimer is a
+                // <p> in the publisher's own DOM and cannot use it. Hence the
+                // fallback chain: Roboto when the site happens to have it,
+                // otherwise the system UI sans, never the theme's serif.
+                '<p class="instaread-disclaimer" style="font-family: Roboto, -apple-system, BlinkMacSystemFont, \'Segoe UI\', Helvetica, Arial, sans-serif; font-style: italic; font-size: 10px; color: %s; margin: 8px 0 0 0; text-align: center; word-wrap: break-word;">%s</p>',
                 esc_attr($this->settings['disclaimer_text_color']),
                 esc_html($this->settings['disclaimer_text'])
             );
