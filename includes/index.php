@@ -245,15 +245,28 @@ function instaread_notify_on_status_transition($new_status, $old_status, $post) 
         'publication'    => $publication,
     ];
 
-    // --- HMAC-SHA256 Signature ---
-    // Secret is stored in wp_options (set by Instaread backend during registration/sync).
-    $secret    = get_option(INSTAREAD_OPTION_WEBHOOK_SECRET, '');
-    $timestamp = gmdate('c'); // ISO 8601 UTC
-    $message   = $publication . '|' . $article_url . '|' . $timestamp;
-    $hash      = hash_hmac('sha256', $message, $secret);
+    // --- HMAC-SHA256 Signature (only when a secret is actually configured) ---
+    // Secret is stored in wp_options, set by the Instaread backend during
+    // registration/sync. Sites registered before that handshake exists have no
+    // value here.
+    //
+    // Sign ONLY when we hold a real secret. Signing with an empty string
+    // produces a well-formed hash that can never match the server's, so the
+    // request is rejected as an invalid signature — and because this call is
+    // fire-and-forget (below) the rejection is invisible: the post saves, no
+    // error surfaces, and the article is simply never reprocessed.
+    // Omitting the fields instead lets the request through the server's
+    // unsigned/legacy path, so the update is honoured.
+    $secret = get_option(INSTAREAD_OPTION_WEBHOOK_SECRET, '');
+    $secret = is_string($secret) ? trim($secret) : '';
 
-    $payload['_timestamp'] = $timestamp;
-    $payload['_hash']      = $hash;
+    if ($secret !== '') {
+        $timestamp = gmdate('c'); // ISO 8601 UTC
+        $message   = $publication . '|' . $article_url . '|' . $timestamp;
+
+        $payload['_timestamp'] = $timestamp;
+        $payload['_hash']      = hash_hmac('sha256', $message, $secret);
+    }
 
     // --- Send to Instaread API (server-to-server) ---
     $endpoint = 'https://player-api.instaread.co/api/player/process/wordpress';

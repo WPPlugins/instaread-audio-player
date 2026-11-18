@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.2.32
+Stable tag: 1.2.33
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -160,6 +160,9 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.2.33 =
+* Updating an already-published post now refreshes its audio automatically, so listeners hear your latest edits.
 
 = 1.2.32 =
 * Posts removed from your Content Coverage settings are now also removed from the audio playlist, so listeners no longer see articles you've excluded.
@@ -356,6 +359,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.33 =
+Edits to already-published posts now refresh their audio automatically. Safe upgrade; existing settings are preserved and no configuration changes are required.
 
 = 1.2.32 =
 Keeps the audio playlist in sync with your Content Coverage settings. Safe upgrade; existing settings are preserved and no configuration changes are required.
