@@ -195,6 +195,16 @@ function instaread_notify_on_status_transition($new_status, $old_status, $post) 
     }
     $published    = get_the_date('c', $post_id); // ISO 8601
 
+    // Last-edited stamp, same ISO 8601 shape as $published.
+    //
+    // Required, not cosmetic: this hook only ever fires for an edit to an
+    // ALREADY-published post, so $published is the ORIGINAL publish date and
+    // can be arbitrarily old. Instaread gates reprocessing on the article's
+    // freshest timestamp — max(PUBLISHED_TIME, MODIFIED_TIME) — so without
+    // MODIFIED_TIME an edit to an older post is judged on its publish date
+    // and dropped as too old, which is exactly the edit we are reporting.
+    $modified     = get_post_modified_time('c', false, $post_id);
+
     // Extract plain-text content (strip shortcodes + HTML, join paragraphs with ▮)
     $raw_content  = (string) ($post->post_content ?? '');
     $raw_content  = do_shortcode($raw_content);         // expand shortcodes first
@@ -237,6 +247,7 @@ function instaread_notify_on_status_transition($new_status, $old_status, $post) 
     $payload = [
         'title'          => $title,
         'PUBLISHED_TIME' => $published,
+        'MODIFIED_TIME'  => $modified,
         'author'         => $author_name,
         'imageUrl'       => $image_url,
         'articleContent' => $article_content,
