@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.2.34
+Stable tag: 1.2.35
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -160,6 +160,9 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.2.35 =
+* Improves placement accuracy when the player is set to appear at a specific spot in your posts, such as directly below the article's lead image.
 
 = 1.2.34 =
 * Improves audio refresh for edits to older posts, so an update to an article published a while ago is picked up like a recent one.
@@ -362,6 +365,9 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.2.35 =
+Improves placement accuracy for custom player positions. Safe upgrade; existing settings are preserved and no configuration changes are required.
 
 = 1.2.34 =
 Improves audio refresh for edits to older posts. Safe upgrade; existing settings are preserved and no configuration changes are required.

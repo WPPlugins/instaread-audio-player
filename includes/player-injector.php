@@ -1029,56 +1029,120 @@ class InstareadPlayerInjector {
     
     /**
      * Convert simple CSS selector to XPath
-     * Supports: .class, #id, tag.class, tag#id, tag
-     * 
+     * Supports: .class, #id, tag.class, tag#id, tag, the child combinator `>`,
+     * and a single-level `:has(...)`.
+     *
+     * ⚠️ Anything this does NOT understand is treated as a CLASS NAME, which
+     * silently matches nothing — `inject_with_selector()` then returns false and
+     * the caller falls back to a regex ("after the first </p>"). That failure is
+     * invisible except in the debug log, so a selector can look configured and
+     * correct while never being honoured. Before adding syntax to a partner's
+     * `target_selector`, confirm it is in the supported list above.
+     *
+     * Concrete case (reversewinesnob, 2026-11-20): `.entry-content > p:has(img)`
+     * compiled to three class lookups (`entry-content`, `>`, `p:has(img)`),
+     * matched 0 nodes, and the player was injected after the intro paragraph
+     * instead of after the image on every article — which the partner script then
+     * corrected in JS, causing the layout shift this change removes.
+     *
      * @param string $selector CSS selector
      * @return string XPath query
      */
     private function css_to_xpath($selector) {
         $selector = trim($selector);
-        
+
+        // `:has(x)` -> XPath predicate `[.//x]`. Extracted BEFORE the whitespace
+        // split so the inner selector is never mistaken for a descendant step,
+        // and so `p:has(img)` survives as one part. Single level only: a nested
+        // `:has()` is not supported and is left for the fallback to reject.
+        $has_predicates = [];
+        $selector = preg_replace_callback(
+            '/:has\(\s*([\w.#-]+)\s*\)/i',
+            function ($m) use (&$has_predicates) {
+                $inner = $m[1];
+                // Reuse the same simple grammar for the inner selector so
+                // `:has(.foo)` and `:has(img)` both work.
+                if (preg_match('/^\.([\w-]+)$/', $inner, $mm)) {
+                    $pred = "[.//*[contains(concat(' ', normalize-space(@class), ' '), ' " . $mm[1] . " ')]]";
+                } elseif (preg_match('/^#([\w-]+)$/', $inner, $mm)) {
+                    $pred = "[.//*[@id='" . $mm[1] . "']]";
+                } elseif (preg_match('/^[\w]+$/', $inner)) {
+                    $pred = "[.//" . $inner . "]";
+                } else {
+                    return $m[0]; // unsupported inner selector — leave as-is
+                }
+                $has_predicates[] = $pred;
+                // Placeholder keeps this attached to its own part through the split.
+                return '@@HAS' . (count($has_predicates) - 1) . '@@';
+            },
+            $selector
+        );
+
+        // Child combinator: mark `>` so the step that FOLLOWS it uses the child
+        // axis instead of descendant. Spaces around it are optional in CSS.
+        $selector = preg_replace('/\s*>\s*/', ' @@CHILD@@ ', $selector);
+
         // Split by space to handle descendant selectors (e.g., ".parent .child")
-        $parts = preg_split('/\s+/', $selector);
+        $parts = preg_split('/\s+/', $selector, -1, PREG_SPLIT_NO_EMPTY);
         $xpath_parts = [];
-        
+        // Axis for the NEXT step: '//' descendant (default) or '/' child.
+        $axes = [];
+        $next_axis = '//';
+
         foreach ($parts as $part) {
-            // Handle ID selector: #my-id
+            if ($part === '@@CHILD@@') {
+                $next_axis = '/';
+                continue;
+            }
+
+            // Pull back any :has() predicate that belonged to this part.
+            $suffix = '';
+            $part = preg_replace_callback('/@@HAS(\d+)@@/', function ($m) use (&$suffix, $has_predicates) {
+                $suffix .= $has_predicates[(int) $m[1]];
+                return '';
+            }, $part);
+
+            $before = count($xpath_parts);
+            // One exit point per part so the :has() predicate and the child axis
+            // are applied to every branch — an early `continue` would drop them.
             if (preg_match('/^#([\w-]+)$/', $part, $matches)) {
-                $xpath_parts[] = "*[@id='" . $matches[1] . "']";
-                continue;
+                // ID selector: #my-id
+                $step = "*[@id='" . $matches[1] . "']";
+            } elseif (preg_match('/^\.([\w-]+)$/', $part, $matches)) {
+                // Class selector: .my-class
+                $step = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[1] . " ')]";
+            } elseif (preg_match('/^([\w]+)#([\w-]+)$/', $part, $matches)) {
+                // Tag with ID: div#my-id
+                $step = $matches[1] . "[@id='" . $matches[2] . "']";
+            } elseif (preg_match('/^([\w]+)\.([\w-]+)$/', $part, $matches)) {
+                // Tag with class: div.my-class
+                $step = $matches[1] . "[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[2] . " ')]";
+            } elseif (preg_match('/^[\w]+$/', $part)) {
+                // Plain tag: div, article, section
+                $step = $part;
+            } elseif ($part === '') {
+                // The part was nothing but a :has() placeholder, e.g. the
+                // selector ":has(img)" on its own — match any element.
+                $step = '*';
+            } else {
+                // Fallback for unknown parts (treat as class)
+                $step = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $part . " ')]";
             }
-            
-            // Handle class selector: .my-class
-            if (preg_match('/^\.([\w-]+)$/', $part, $matches)) {
-                $xpath_parts[] = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[1] . " ')]";
-                continue;
-            }
-            
-            // Handle tag with ID: div#my-id
-            if (preg_match('/^([\w]+)#([\w-]+)$/', $part, $matches)) {
-                $xpath_parts[] = $matches[1] . "[@id='" . $matches[2] . "']";
-                continue;
-            }
-            
-            // Handle tag with class: div.my-class
-            if (preg_match('/^([\w]+)\.([\w-]+)$/', $part, $matches)) {
-                $xpath_parts[] = $matches[1] . "[contains(concat(' ', normalize-space(@class), ' '), ' " . $matches[2] . " ')]";
-                continue;
-            }
-            
-            // Handle plain tag: div, article, section
-            if (preg_match('/^[\w]+$/', $part)) {
-                $xpath_parts[] = $part;
-                continue;
-            }
-            
-            // Fallback for unknown parts (treat as class)
-            $xpath_parts[] = "*[contains(concat(' ', normalize-space(@class), ' '), ' " . $part . " ')]";
+
+            $xpath_parts[] = $step . $suffix;
+            $axes[] = $next_axis;
+            $next_axis = '//'; // descendant again unless the next part is '>'
+            unset($before);
         }
-        
-        // Join with descendant separator
-        // Note: The first part should start with //
-        return "//" . implode("//", $xpath_parts);
+
+        // Join each step with its own axis — '//' for a descendant step, '/'
+        // for one that followed a '>'. The first axis is always '//' so the
+        // query stays relative to the document, as before.
+        $query = '';
+        foreach ($xpath_parts as $i => $step) {
+            $query .= ($i === 0 ? '//' : $axes[$i]) . $step;
+        }
+        return $query;
     }
 }
 
