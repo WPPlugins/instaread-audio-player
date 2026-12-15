@@ -5,6 +5,7 @@ import { FormData } from '@/types';
 import Toast from '@/components/Toast';
 import { WORDPRESS_EXTERNAL_API_URL } from '@/constants';
 import { extractDomain } from '@/utils/wordpress';
+import { buildFontSizePayload } from '@/utils/fontSizes';
 
 export default function Request() {
   const navigate = useNavigate();
@@ -166,6 +167,8 @@ export default function Request() {
           timestampsColor: data.timestampsColor,
           advertisementText: data.advertisementText,
           advertisementTextColor: data.advertisementTextColor,
+          // Label / Sponsored By font sizes — only the ones the customer set.
+          ...buildFontSizePayload(data),
           useCustomPosition: !data.playerPosition?.useDefault, // camelCase
           injectionRules: injectionRules, // camelCase
           managePosts: data.managePosts, // camelCase

@@ -245,6 +245,10 @@ class InstareadSync {
         // = not entitled. See
         // engineering-docs/features/ad-free-designs-gated-2026-09-18.md.
         $new_settings['show_ad_free_designs'] = !empty($layout_config['show_ad_free_designs']);
+
+        // Custom design entitlement — same rules as the ad-free flag above,
+        // for the `custom_*` designs (player_layout_config.show_custom_designs).
+        $new_settings['show_custom_designs'] = !empty($layout_config['show_custom_designs']);
         
         // Color Mapping
         $new_settings['color'] = $colors['primary'] ?? ($colors['primary_background'] ?? ($settings['color'] ?? '#9266D8'));
@@ -256,6 +260,13 @@ class InstareadSync {
         $new_settings['timestamps_color'] = $colors['speed_time_current_color'] ?? ($settings['timestamps_color'] ?? '#000000');
         $new_settings['advertisement_text_color'] = $colors['advertisement_text_color'] ?? ($settings['advertisement_text_color'] ?? '#000000');
         $new_settings['advertisement_text'] = $colors['advertisement_text'] ?? ($layout_config['advertisement_text'] ?? ($settings['advertisement_text'] ?? ''));
+
+        // Label / Sponsored By font sizes (px) from player_layout_config.
+        // Positive int, or null = not set (dashboard shows the design default).
+        foreach (['label_font_size_mobile', 'label_font_size_desktop', 'advertisement_text_font_size_mobile', 'advertisement_text_font_size_desktop'] as $font_key) {
+            $font_val = $layout_config[$font_key] ?? ($settings[$font_key] ?? null);
+            $new_settings[$font_key] = (is_numeric($font_val) && (int) $font_val > 0) ? (int) $font_val : null;
+        }
         
         // Ad Toggles
         $new_settings['display_ads'] = isset($partner_data['adsEnabled']) ? (bool)$partner_data['adsEnabled'] : ($settings['display_ads'] ?? true);
@@ -379,7 +390,7 @@ class InstareadSync {
         // With this, the next request regenerates the cache from the fresh
         // config in the same tick.
         if ($config_changed && function_exists('instaread_flush_page_cache')) {
-            $flush = instaread_flush_page_cache();
+            $flush = instaread_flush_page_cache('sync');
             $flushed_layers = array_keys(array_filter($flush, function ($v) {
                 return $v === 'flushed';
             }));
@@ -411,10 +422,20 @@ class InstareadSync {
 
         foreach ($settings['voices'] as $voice) {
             if (isset($voice['id']) && (string)$voice['id'] === (string)$voice_id) {
+                // Normalise gender to the canonical lowercase form before it
+                // leaves this function. Callers compare it against literal
+                // 'male'/'female', so a stored 'Female' or 'Female ' (both have
+                // existed in the voice catalog) would fail those comparisons
+                // and drop the voice silently. Mirrors normalizeGender() in
+                // react-app/src/api/voices.ts — keep the two in step.
+                $gender = strtolower(trim((string) ($voice['gender'] ?? '')));
+                if ($gender === 'make') {   // known typo in older catalog rows
+                    $gender = 'male';
+                }
                 return [
                     'name' => $voice['name'] ?? '',
-                    'gender' => $voice['gender'] ?? '',
-                    'accent' => $voice['accent'] ?? ''
+                    'gender' => $gender,
+                    'accent' => trim((string) ($voice['accent'] ?? ''))
                 ];
             }
         }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Instaread Audio Player — Text-to-Speech & Article-to-Audio
  * Description: Adds the Instaread AI-powered audio player to your posts, letting readers listen to your articles in natural-sounding voices.
- * Version:     1.2.35
+ * Version:     1.3.8
  * Author:      Instaread
  * Author URI:  https://instaread.co
  * License:     GPLv2 or later
@@ -24,7 +24,7 @@ define('INSTAREAD_PLUGIN_URL', plugin_dir_url(__FILE__));
 // Mirror of the Version: header above. Read by the upgrade-detection logic in
 // includes/optimizer-compat.php so we don't have to parse the file header on
 // every request (get_plugin_data is expensive).
-define('INSTAREAD_PLUGIN_VERSION', '1.2.31');
+define('INSTAREAD_PLUGIN_VERSION', '1.3.8');
 
 // Load dashboard UI only in WordPress admin
 if (is_admin()) {
@@ -41,6 +41,9 @@ require_once INSTAREAD_PLUGIN_PATH . 'includes/cache-helpers.php';
 require_once INSTAREAD_PLUGIN_PATH . 'includes/sync-logic.php';
 require_once INSTAREAD_PLUGIN_PATH . 'includes/player-injector.php';
 require_once INSTAREAD_PLUGIN_PATH . 'includes/suppression-report.php';
+// ⚠️ MUST stay outside the is_admin() block above: the block editor saves via
+// the REST API, where is_admin() is FALSE. See the file header.
+require_once INSTAREAD_PLUGIN_PATH . 'includes/reprocess-notify.php';
 
 // Optimizer compatibility — exclusion filters (preventive) + cache clear on
 // plugin upgrade (reactive) + force auto-update filter. See file header.
@@ -139,6 +142,15 @@ register_deactivation_hook(__FILE__, 'instaread_on_deactivate');
 function instaread_on_deactivate() {
     // 1. Clear scheduled cron
     wp_clear_scheduled_hook('instaread_hourly_sync');
+
+    // 1b. Stop any cache work still in flight. A staged purge walks the post
+    // list over many cron ticks, so deactivating mid-run would otherwise leave
+    // a scheduled event with no handler (the helper file is no longer loaded)
+    // and a job option that, on reactivation, would resume from whatever page
+    // it had reached instead of starting clean.
+    wp_clear_scheduled_hook('instaread_staged_purge');
+    wp_clear_scheduled_hook('instaread_deferred_page_cache_flush');
+    delete_option('instaread_purge_job');
 
     // 2. Signal the backend to mark this partner as deactivated
     instaread_send_deactivation_signal();

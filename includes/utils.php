@@ -79,3 +79,26 @@ function instaread_extract_domain($url) {
     
     return $hostname;
 }
+
+/**
+ * Post types the player is enabled on, from the partner's own configuration.
+ *
+ * Canonical home: this file is loaded on EVERY request, so the reprocess
+ * notifier (REST context) and the suppression report (WP-Cron) can both reach
+ * it. It previously lived in metabox.php, which loads only inside is_admin().
+ *
+ * @return string[] e.g. ['post'] or ['post','page'] — never empty.
+ */
+function instaread_enabled_post_types(): array {
+    $settings = get_option('instaread_player_settings', []);
+    $map = is_array($settings) && isset($settings['enabled_post_types']) && is_array($settings['enabled_post_types'])
+        ? $settings['enabled_post_types']
+        : ['post' => true];
+    $enabled = [];
+    foreach ($map as $type => $on) {
+        if ($on && is_string($type) && $type !== '') {
+            $enabled[] = $type;
+        }
+    }
+    return $enabled ?: ['post'];
+}

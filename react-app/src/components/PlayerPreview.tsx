@@ -8,6 +8,7 @@ import "../styles/instaread-player.css";
 import { AcousticPlayer } from "./players/AcousticPlayer";
 import { CompactAcousticPlayer } from "./players/CompactAcousticPlayer";
 import { CompactV2Player } from "./players/CompactV2Player";
+import { HelloMagazinePlayer } from "./players/HelloMagazinePlayer";
 import type { PlayerDesignProps } from "./players/AcousticPlayer";
 import _defaultAdImage from "../assets/default_ad.png";
 // Resolve default_ad.png via WordPress-injected plugin URL (avoids broken absolute /assets/ path)
@@ -32,6 +33,8 @@ export default function PlayerPreview({
   waveformUnplayedColor,
   advertisementText,
   advertisementTextColor,
+  labelFontSize,
+  advertisementTextFontSize,
   timestampsColor,
   appearance,
   playerUrl,
@@ -103,6 +106,15 @@ export default function PlayerPreview({
       : (playerColour ?? PLAYER_COLOR_DEFAULT),
   } as React.CSSProperties;
 
+  // Live font sizes. The design CSS sets these with !important on class
+  // selectors, so the override is scoped by this preview's id (higher
+  // specificity) — same idea as the JSP's override <style>.
+  const fontScopeId = `instaread-preview-${variant}`;
+  const fontSizeCss = [
+    labelFontSize ? `#${fontScopeId} .audio-primary-text { font-size: ${labelFontSize}px !important; }` : "",
+    advertisementTextFontSize ? `#${fontScopeId} .advertisementText { font-size: ${advertisementTextFontSize}px !important; }` : "",
+  ].join("\n");
+
   const playerProps: PlayerDesignProps = {
     widgetClass,
     primaryColor: playerColour ?? PLAYER_COLOR_DEFAULT,
@@ -120,7 +132,9 @@ export default function PlayerPreview({
       <h3 className="text-sm font-semibold mb-3 text-gray-900">
         {variant === "mobile" ? "Mobile" : "Desktop"} Preview
       </h3>
+      {fontSizeCss.trim() && <style>{fontSizeCss}</style>}
       <div
+        id={fontScopeId}
         className={`p-4 ${
           variant === "mobile"
             ? "preview-mobile-container"
@@ -167,6 +181,10 @@ export default function PlayerPreview({
                 <CompactV2Player {...playerProps} />
               ) : baseSlug === "compact_acoustic_player" ? (
                 <CompactAcousticPlayer {...playerProps} />
+              ) : baseSlug === "custom_hellomagazine" ? (
+                // Fixed label (no "Loading Article" / replay text swap): in this
+                // design only the waveform animates.
+                <HelloMagazinePlayer {...playerProps} playerLabel={defaultLabel} />
               ) : (
                 <AcousticPlayer {...playerProps} />
               )}

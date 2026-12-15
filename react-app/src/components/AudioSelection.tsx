@@ -88,11 +88,19 @@ export default function AudioSelection({
     if (filterLanguage !== "all") {
       list = list.filter((v) => (v.language || "English") === filterLanguage);
     }
+    // Compare case- and whitespace-insensitively on both sides. The filter
+    // options are built from the same list (see genderOptions/accent options
+    // above), so an exact match works right up until one catalog row arrives
+    // spelled differently — and then the voice silently vanishes from the
+    // picker with no error anywhere. That is the failure this guards.
+    const same = (a: unknown, b: unknown) =>
+      String(a ?? "").toLowerCase().trim() === String(b ?? "").toLowerCase().trim();
+
     if (filterAccent !== "all") {
-      list = list.filter((v) => (v.accent || "American") === filterAccent);
+      list = list.filter((v) => same(v.accent || "American", filterAccent));
     }
     if (filterGender !== "all") {
-      list = list.filter((v) => v.gender === filterGender);
+      list = list.filter((v) => same(v.gender, filterGender));
     }
     return list;
   }, [allVoicesWithGender, searchQuery, filterLanguage, filterAccent, filterGender]);

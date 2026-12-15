@@ -477,7 +477,17 @@ function instaread_clear_optimizer_caches() {
             || function_exists('nitropack_sdk_purge_all')
             || function_exists('nitropack_purge_all');
 
-        if ($nitro_detected) {
+        // ⚠️ This is the one FULL page purge in this function that is not behind
+        // $clear_page_cache, and that is deliberate: NitroPack proxies our JS as
+        // well as caching HTML, so an asset-only clear leaves the old player
+        // script being served after an upgrade.
+        //
+        // It is still routed through the same escape hatch as the sync/save
+        // purges (see includes/cache-helpers.php), so a partner who cannot
+        // absorb a full purge opts out of ALL of ours, not just some of them.
+        // ⭐ Staging does not apply here — NitroPack exposes no per-URL purge we
+        // use, so this stays all-or-nothing. It runs once, on plugin upgrade.
+        if ($nitro_detected && !apply_filters('instaread_disable_page_cache_flush', false, 'upgrade')) {
             if (function_exists('nitropack_sdk_purge_all')) {
                 @nitropack_sdk_purge_all();
             }

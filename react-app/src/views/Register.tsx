@@ -17,11 +17,13 @@ import Toast from "@/components/Toast";
 import TermsModal from "@/components/TermsModal";
 import {
   WORDPRESS_EXTERNAL_API_URL,
+  KOKORO_PROVIDER_ID,
   PLAYER_COLOR_DEFAULT,
   PLAYER_WAVEFORM_PLAYED_DEFAULT,
   PLAYER_WAVEFORM_UNPLAYED_DEFAULT,
 } from "@/constants";
 import { extractDomain } from "@/utils/wordpress";
+import { buildFontSizePayload } from "@/utils/fontSizes";
 import { suggestWaveformTint } from "@/utils/color";
 
 export default function Register() {
@@ -101,8 +103,6 @@ export default function Register() {
     formatTime,
   } = useAudioPlayer();
 
-
-
   // --- PERSISTENCE: Load from localStorage on mount ---
   useEffect(() => {
     const saved = localStorage.getItem("instaread_register_draft");
@@ -132,9 +132,11 @@ export default function Register() {
         // earlier plugin version that let customers pick it) would have
         // it silently restored and auto-selected on a fresh enrollment.
         // Force such drafts back to the recommended default.
+        // Same for custom_* designs (unlocked per partner by Instaread).
         if (
           typeof parsed.playerDesign === "string" &&
-          parsed.playerDesign.endsWith("_ad_free")
+          (parsed.playerDesign.endsWith("_ad_free") ||
+            parsed.playerDesign.startsWith("custom_"))
         ) {
           parsed.playerDesign = "acoustic_player";
         }
@@ -170,7 +172,6 @@ export default function Register() {
   const playerUrl = usePlayerUrl(formData, voices);
 
   // Set default US voices once they are loaded
-  // Set default US voices once they are loaded
   useEffect(() => {
     if (!loading && maleVoices.length > 0 && femaleVoices.length > 0) {
       // Only set defaults if state is currently empty
@@ -183,8 +184,23 @@ export default function Register() {
           return ['american', 'us', 'en-us', 'united states'].includes(normalized);
         };
 
-        const matchingMaleVoices = maleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard');
-        const matchingFemaleVoices = femaleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard');
+        // ⭐ Auto-select KOKORO ONLY for a brand-new partner.
+        //
+        // VoxCPM voices stay visible in the picker below and the customer can
+        // add them by hand — we just don't make that choice for them. Vox is a
+        // cloned-voice engine with known trouble on long narration, so it is an
+        // opt-in, not a default that 20 unselected-by-anyone voices quietly
+        // inherit.
+        //
+        // ⚠️ `category === 'standard'` does NOT exclude Vox: mapTierToCategory()
+        // is a catch-all that returns 'standard' for every tier it doesn't
+        // recognise, and Vox's tier is 'Clone'. That is exactly how 9 clone
+        // voices ended up pre-selected alongside the 11 Kokoro ones. Filter on
+        // the provider id — see KOKORO_PROVIDER_ID.
+        const isKokoro = (v: Voice) => v.providerId === KOKORO_PROVIDER_ID;
+
+        const matchingMaleVoices = maleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard' && isKokoro(v));
+        const matchingFemaleVoices = femaleVoices.filter((v: Voice) => isAmerican(v.accent) && v.isActive && v.category === 'standard' && isKokoro(v));
 
         matchingMaleVoices.forEach(v => {
           defaultVoices.push({ id: v.id, name: v.name, gender: 'male' as const, accent: 'american' as const, providerId: v.providerId });
@@ -411,6 +427,8 @@ export default function Register() {
       timestampsColor: data.timestampsColor,
       advertisementText: data.advertisementText,
       advertisementTextColor: data.advertisementTextColor,
+      // Label / Sponsored By font sizes — only the ones the customer set.
+      ...buildFontSizePayload(data),
       useCustomPosition: !data.playerPosition?.useDefault,
       injectionRules: injectionRules,
       managePosts: data.managePosts,
@@ -674,20 +692,20 @@ export default function Register() {
                 Need any help? <Link to="/contact" className="text-primary hover:underline font-medium bg-transparent border-none p-0 cursor-pointer">Contact Us</Link>
               </div>
               <Button
-              type="button"
-              onClick={handleSaveAndContinue}
-              size="lg"
-              disabled={isSaving}
-              className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isSaving ? 'Saving...' : 'Connect to Instaread'}
-            </Button>
-          </div>
+                type="button"
+                onClick={handleSaveAndContinue}
+                size="lg"
+                disabled={isSaving}
+                className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isSaving ? 'Saving...' : 'Connect to Instaread'}
+              </Button>
+            </div>
 
             <p className="text-sm text-gray-600 leading-relaxed">
               Instaread is an external service. By connecting, you authorize this plugin to send article and site information to Instaread so Instaread can generate audio, host audio files, serve the player, provide analytics, and support ad monetization.
             </p>
-        </div>
+          </div>
         </div>
       </div>
 

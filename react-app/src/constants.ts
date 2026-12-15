@@ -142,6 +142,26 @@ export const VOICE_AVATAR_GRADIENTS: readonly string[] = [
 /** Brand color for primary actions and selected state (e.g. play button, tab). */
 export const BRAND_COLOR = "#484444";
 
+/**
+ * Voice-catalogue provider that serves the Kokoro engine.
+ *
+ * Used to decide which voices are AUTO-SELECTED for a brand-new partner on the
+ * registration screen. Every other engine — notably VoxCPM (provider 306, the
+ * `vox_*` clone voices) — stays fully visible and selectable; it is simply not
+ * chosen on the customer's behalf.
+ *
+ * ⚠️ Do NOT reach for `category === 'standard'` to make this distinction.
+ * `mapTierToCategory()` in api/voices.ts is a CATCH-ALL: anything that is not
+ * pro/plus/premium returns 'standard', so VoxCPM's 'Clone' tier maps to
+ * 'standard' too and sails straight through that test. Provider id is the only
+ * honest discriminator here.
+ *
+ * Verified against the catalogue 2026-12-15: provider 6 is Kokoro end-to-end
+ * (af_/am_ English plus the hf_/hm_/pm_/pf_/ff_/em_/ef_ language packs, zero
+ * `vox_*` rows), and provider 306 is 101/101 `vox_*`.
+ */
+export const KOKORO_PROVIDER_ID = 6;
+
 // ─── API & endpoints ──────────────────────────────────────────────────────
 /** Backend API base URL (from env). Used for voices, designs, ads-config, metrics. */
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:4500/v1/";

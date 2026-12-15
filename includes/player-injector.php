@@ -191,12 +191,14 @@ class InstareadPlayerInjector {
                 // 1. Check Categories (manualSlugs)
                 // 1b. Check Tags (manualTags)
                 // 2. Check URLs (excludedUrls)
+                // 3. Check page classes (excludedPageClasses)
 
                 $manual_slugs = $manage_posts['manualSlugs'] ?? [];
                 $manual_tags  = $manage_posts['manualTags'] ?? [];
                 $excluded_urls = $manage_posts['excludedUrls'] ?? [];
+                $excluded_page_classes = $manage_posts['excludedPageClasses'] ?? [];
 
-                if (empty($manual_slugs) && empty($manual_tags) && empty($excluded_urls)) {
+                if (empty($manual_slugs) && empty($manual_tags) && empty($excluded_urls) && empty($excluded_page_classes)) {
                     $this->log('Manual mode (Blacklist): no exclusions specified, allowing all');
                     return true;
                 }
@@ -275,7 +277,21 @@ class InstareadPlayerInjector {
                         }
                     }
                 }
-                
+
+                // --- 3. Check page classes ---
+                // Body classes WordPress puts on the page, e.g. `page-parent`
+                // (hub pages that only list child-page cards) or a
+                // `page-template-…` class. Pages have no categories/tags, so
+                // this is how a page type is excluded. Server-side: no slot,
+                // no reserved-height layout shift.
+                if (!empty($excluded_page_classes) && is_array($excluded_page_classes)) {
+                    $matched = array_intersect($excluded_page_classes, get_body_class());
+                    if (!empty($matched)) {
+                        $this->log('Manual mode (Blacklist): matched page class "' . implode(', ', $matched) . '", BLOCKING player');
+                        return false;
+                    }
+                }
+
                 $this->log('Manual mode (Blacklist): no matching exclusions found, allowing player');
                 return true;
                 
@@ -465,11 +481,39 @@ class InstareadPlayerInjector {
             . '.instaread-player-slot[data-design="compact_player"] { min-height: 135px; }'
             . '.instaread-player-slot[data-design="acoustic_player"] { min-height: 236px; }'
             . '.instaread-player-slot[data-design="compact_acoustic_player"] { min-height: 188px; }'
+            // custom_* designs: same numbers as their design_heights slot values
+            . '.instaread-player-slot[data-design="custom_hellomagazine"] { min-height: 76px; }'
             . '@media (min-width: 650px) {'
             . '.instaread-player-slot[data-design="compact_player"] { min-height: 85px; }'
             . '.instaread-player-slot[data-design="acoustic_player"] { min-height: 160px; }'
             . '.instaread-player-slot[data-design="compact_acoustic_player"] { min-height: 160px; }'
-            . '}';
+            . '.instaread-player-slot[data-design="custom_hellomagazine"] { min-height: 85px; }'
+            . '}'
+            // Chain the reserved height down to the loader's offsetParent.
+            //
+            // The partner script builds <instaread-player> (a custom element, so
+            // display:inline by default and NO height) > div.instaread-audio-player
+            // (position:relative, so it IS the loader's offsetParent) and inside that
+            // an absolutely-positioned .instaread-loader at `top:50%` plus an iframe
+            // the script starts at `height:0`. With the loader out of flow and the
+            // iframe at zero, .instaread-audio-player has height 0 at first paint, so
+            // `top:50%` resolves against 0 and the loader paints at the TOP of the
+            // slot; when the iframe reports its height the container grows and the
+            // loader JUMPS to the middle. MEASURED in headless Chrome: a 43-80px jump
+            // on every design, at both breakpoints.
+            //
+            // `min-height: inherit` copies the slot's own computed min-height down the
+            // two levels, so the offsetParent is already full height on the first
+            // paint and `top:50%` is correct immediately (measured: shift 0px). Using
+            // inherit rather than repeating the pixel values means this tracks the
+            // table above automatically, media query included - add a design up there
+            // and this needs no edit.
+            //
+            // Scoped under `.instaread-player-slot >` on purpose: the floating player
+            // builds the same .instaread-audio-player class with no slot wrapper, and
+            // must not be given a height by us.
+            . '.instaread-player-slot > instaread-player { display: block; min-height: inherit; }'
+            . '.instaread-player-slot > instaread-player > .instaread-audio-player { min-height: inherit; }';
         // Register a dummy handle if not already registered so we can attach inline CSS.
         if (!wp_style_is('instaread-player', 'registered')) {
             wp_register_style('instaread-player', false, [], '1.0.0');
@@ -726,26 +770,46 @@ class InstareadPlayerInjector {
             return $content;
         }
         
-        // Build player HTML
-        $player_html = $this->render_single();
-        
-        // Inject player at specified position(s)
-        $use_custom = $this->settings['use_custom_position'];
-        
-        // DEBUG: Log injection settings
-        $this->log("Injection settings: use_custom_position=" . ($use_custom ? 'TRUE' : 'FALSE'));
-        // $this->log("Injection rules: " . print_r($this->settings['injection_rules'], true));
-        
-        foreach ($this->settings['injection_rules'] as $rule) {
-            $position = $rule['insert_position'] ?? 'prepend';
-            $target_selector = $rule['target_selector'] ?? '.entry-content';
-            
-            $this->log("Processing rule: selector='$target_selector', position='$position'");
-            
-            $content = $this->inject_at_position($content, $player_html, $position, $target_selector, $use_custom);
-        }
+        // ⚠️⚠️ EVERYTHING BELOW RUNS INSIDE `the_content`, SO IT MUST NEVER THROW.
+        // A `the_content` filter that raises an uncaught Error does not merely
+        // hide the player — it aborts the single-post template and the reader
+        // gets a critical-error page in place of the article. A missing
+        // `ext-dom` did exactly that on one site after its host upgraded PHP.
+        //
+        // So the whole render+inject block is wrapped: on ANY Throwable we
+        // return the caller's content untouched. Worst case the player is
+        // absent for that request; the article is always served.
+        // ⭐ Keep this catch — do not "simplify" it away. It is the only thing
+        // standing between a plugin-side defect and the partner's whole page.
+        try {
+            // Build player HTML
+            $player_html = $this->render_single();
 
-        return $content;
+            // Inject player at specified position(s)
+            $use_custom = $this->settings['use_custom_position'];
+
+            // DEBUG: Log injection settings
+            $this->log("Injection settings: use_custom_position=" . ($use_custom ? 'TRUE' : 'FALSE'));
+            // $this->log("Injection rules: " . print_r($this->settings['injection_rules'], true));
+
+            $injected = $content;
+            foreach ($this->settings['injection_rules'] as $rule) {
+                $position = $rule['insert_position'] ?? 'prepend';
+                $target_selector = $rule['target_selector'] ?? '.entry-content';
+
+                $this->log("Processing rule: selector='$target_selector', position='$position'");
+
+                $injected = $this->inject_at_position($injected, $player_html, $position, $target_selector, $use_custom);
+            }
+
+            return $injected;
+        } catch (\Throwable $e) {
+            // \Throwable covers both Exception and Error, and exists from PHP 7.0
+            // (the plugin's declared `Requires PHP`), so this catches the
+            // "class not found" / "call to undefined function" family too.
+            $this->log('Injection aborted by an unexpected error; serving content unmodified: ' . $e->getMessage());
+            return $content;
+        }
     }
 
     /**
@@ -938,6 +1002,22 @@ class InstareadPlayerInjector {
         $this->log("Searching for custom selector: $selector, position: $position");
         
         if (empty($content)) {
+            return false;
+        }
+
+        // ⚠️ `ext-dom` (the php-xml package) is OPTIONAL in PHP and is genuinely
+        // absent on some hosts — a server rebuild or a PHP minor/major upgrade
+        // that doesn't reinstall `phpX.Y-xml` leaves DOMDocument undefined.
+        // `new DOMDocument()` then raises an `Error`, not a warning, and because
+        // this runs inside the `the_content` filter on a single-post template
+        // that fatal takes down the ENTIRE article page, not just the player.
+        //
+        // Returning false here is exactly what the caller already handles for a
+        // selector that doesn't match: it falls through to the regex-based
+        // position injection, so the player still renders. No behaviour change
+        // on a host that has the extension.
+        if (!class_exists('DOMDocument') || !class_exists('DOMXPath')) {
+            $this->log('DOM extension (php-xml) unavailable; falling back to position-based injection.');
             return false;
         }
 

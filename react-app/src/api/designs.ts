@@ -26,6 +26,11 @@ export const MOCK_DESIGNS: Design[] = [
     // fallback for when the designs endpoint is unreachable.
     { id: 34, name: "Compact Player (Ad-Free)", slug: "compact_player_ad_free" },
     { id: 35, name: "Acoustic Player (Ad-Free)", slug: "acoustic_player_ad_free" },
+    // Custom design (hellomagazine_player.jsp). No audio_player_designs row:
+    // older plugin versions list every row that API returns, so it would show
+    // to every customer. Comes in via PREVIEW_ONLY_SLUGS below instead, and
+    // PlayerConfiguration keeps it locked until showCustomDesigns is true.
+    { id: "custom_hellomagazine", name: "Slim Player", slug: "custom_hellomagazine" },
 ];
 
 /**
@@ -37,11 +42,11 @@ export const MOCK_DESIGNS: Design[] = [
  *
  * REMOVE the slug from this list as soon as the DB row is added.
  *
- * Currently empty — all in-app designs have live DB rows in
- * audio_player_designs. Add a slug here only while a new design ships
- * in the React app before its DB migration.
+ * Add a slug here only while a new design ships in the React app before
+ * its DB migration. Exception: custom_* designs stay here permanently
+ * (no DB row on purpose, see MOCK_DESIGNS).
  */
-const PREVIEW_ONLY_SLUGS = new Set<string>([]);
+const PREVIEW_ONLY_SLUGS = new Set<string>(["custom_hellomagazine"]);
 
 export function getMockDesigns(): Design[] {
     return [...MOCK_DESIGNS];

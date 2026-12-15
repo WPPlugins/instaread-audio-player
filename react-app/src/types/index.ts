@@ -28,6 +28,12 @@ export interface FormData {
    * options in the design picker. Absent/undefined = not entitled.
    */
   showAdFreeDesigns?: boolean;
+  /**
+   * Custom design entitlement, same as showAdFreeDesigns. Sourced from
+   * thirdparty.player_layout_config.show_custom_designs. Gates (hides) the
+   * `custom_*` options in the design picker. Absent/undefined = not entitled.
+   */
+  showCustomDesigns?: boolean;
   appearance: "Auto (Background)" | "Light" | "Dark";
   playerTheme: string;
   playerColour: string;
@@ -37,6 +43,13 @@ export interface FormData {
   playerLabelColor: string;
   advertisementText: string;
   advertisementTextColor: string;
+  // Font sizes in px (player_layout_config label_font_size_* /
+  // advertisement_text_font_size_*). null/undefined = not set: the dashboard
+  // shows the selected design's default and nothing is sent to the API.
+  labelFontSizeMobile?: number | null;
+  labelFontSizeDesktop?: number | null;
+  advertisementTextFontSizeMobile?: number | null;
+  advertisementTextFontSizeDesktop?: number | null;
   waveformPlayedColor: string;
   waveformUnplayedColor: string;
   // True when the waveform colors were auto-derived from playerColour.
@@ -82,6 +95,10 @@ export interface FormData {
     includeSlugs?: string[];
     includeTags?: string[];
     includeUrls?: string[];
+    // Blacklist mode ("manual"): posts/pages whose <body> carries any of
+    // these classes get no player (e.g. "page-parent" hub pages, or a
+    // "page-template-…" class).
+    excludedPageClasses?: string[];
   };
   // Per-post-type enable map (2026-08-21). Keys are WP post-type slugs;
   // values are booleans. Server default is `{post: true}` so existing sites
@@ -190,6 +207,9 @@ export interface PlayerPreviewProps {
   waveformUnplayedColor?: string;
   advertisementText?: string;
   advertisementTextColor?: string;
+  // Font sizes (px) for THIS preview's variant (mobile or desktop).
+  labelFontSize?: number;
+  advertisementTextFontSize?: number;
   timestampsColor?: string;
   appearance?: "Auto (Background)" | "Light" | "Dark";
   playButtonHoverColor?: string;

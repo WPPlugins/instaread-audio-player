@@ -16,7 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import PlayerPreview from "./PlayerPreview";
+import FontSizeInput from "./FontSizeInput";
 import { useDesigns } from "@/hooks/useDesigns";
+import { designHasAdTextFontSize, getDesignFontSizeDefaults } from "@/utils/fontSizes";
 
 export default function PlayerConfiguration({
   formData,
@@ -82,6 +84,23 @@ export default function PlayerConfiguration({
   // that the ad-free layout is going away.
   const leavingAdFree = adFreeUnlocked && !isAdFreeDesign;
 
+  // Custom designs (custom_*): same server-owned entitlement as ad-free
+  // (show_custom_designs) — listed but locked until it's on.
+  const customUnlocked = !isEnrollment && formData.showCustomDesigns === true;
+
+  // Font sizes: the field shows the saved value, or the selected design's
+  // current default when nothing is saved. Both previews use the same numbers
+  // so what the customer sees in the field is what the preview renders.
+  const fontDefaults = getDesignFontSizeDefaults(formData.playerDesign);
+  const showAdTextFontSize = designHasAdTextFontSize(formData.playerDesign);
+  const labelFontSizeMobile = formData.labelFontSizeMobile ?? fontDefaults.labelMobile;
+  const labelFontSizeDesktop = formData.labelFontSizeDesktop ?? fontDefaults.labelDesktop;
+  const adTextFontSizeMobile = formData.advertisementTextFontSizeMobile ?? fontDefaults.adTextMobile;
+  const adTextFontSizeDesktop = formData.advertisementTextFontSizeDesktop ?? fontDefaults.adTextDesktop;
+  const setFontSize = (name: string, size: number) => {
+    onInputChange({ target: { name, type: "number", value: size } } as any);
+  };
+
   // First-visit auto-off for in-stream audio ads under an ad-free design.
   // The `handlePlayerDesignChange` handler below flips voiceAds off on the
   // ACT of switching TO an ad-free design. But if the customer saved
@@ -127,6 +146,9 @@ export default function PlayerConfiguration({
     // this is what actually prevents selecting one — and it also covers
     // keyboard selection, which a pointer handler alone would miss.
     if (newSlug.endsWith("_ad_free") && !adFreeUnlocked) {
+      return;
+    }
+    if (newSlug.startsWith("custom_") && !customUnlocked) {
       return;
     }
     const wasAdFree =
@@ -206,8 +228,11 @@ export default function PlayerConfiguration({
                 ) : (
                   designs.map((design) => {
                     const isSelected = design.slug === formData.playerDesign;
+                    const isLockedCustom =
+                      design.slug.startsWith("custom_") && !customUnlocked;
+                    // Same locked row for ad-free and custom designs.
                     const isLockedAdFree =
-                      design.slug.endsWith("_ad_free") && !adFreeUnlocked;
+                      (design.slug.endsWith("_ad_free") && !adFreeUnlocked) || isLockedCustom;
                     // A locked row is wrapped in a plain <div> that owns the
                     // hover state and the not-allowed cursor. The SelectItem
                     // itself uses Radix's real `disabled`, which is what
@@ -254,8 +279,14 @@ export default function PlayerConfiguration({
                       >
                         {item}
                         <span className="hidden group-hover:block text-xs text-gray-500 px-2 pb-1.5 pl-8 leading-snug">
-                          Use an ad-supported design for now — contact Instaread
-                          and we&apos;ll enable ad-free for you.
+                          {isLockedCustom ? (
+                            <>Contact Instaread and we&apos;ll enable this design for you.</>
+                          ) : (
+                            <>
+                              Use an ad-supported design for now — contact Instaread
+                              and we&apos;ll enable ad-free for you.
+                            </>
+                          )}
                         </span>
                       </div>
                     );
@@ -551,6 +582,36 @@ export default function PlayerConfiguration({
           </div>
         </div>
 
+        {/* Player label font size */}
+        <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
+          <div className="col-span-4">
+            <label htmlFor="labelFontSizeMobile" className="text-sm font-medium text-gray-900">
+              Player label font size
+            </label>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Size of the &quot;Listen to this article&quot; text
+            </p>
+          </div>
+          <div className="col-span-8">
+            <div className="flex flex-wrap gap-6 items-center">
+              <FontSizeInput
+                id="labelFontSizeMobile"
+                label="Mobile"
+                value={labelFontSizeMobile}
+                onChange={(size) => setFontSize("labelFontSizeMobile", size)}
+                disabled={readOnly}
+              />
+              <FontSizeInput
+                id="labelFontSizeDesktop"
+                label="Desktop"
+                value={labelFontSizeDesktop}
+                onChange={(size) => setFontSize("labelFontSizeDesktop", size)}
+                disabled={readOnly}
+              />
+            </div>
+          </div>
+        </div>
+
         {/* Advertisement Text - Hide for Compact Player */}
         {formData.playerDesign !== "compact_player" && (
           <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
@@ -604,6 +665,38 @@ export default function PlayerConfiguration({
                   onChange={onInputChange}
                   name="advertisementTextColor"
                   className="flex-1"
+                  disabled={readOnly}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Advertisement text font size — only designs that render "Sponsored By" */}
+        {showAdTextFontSize && adTextFontSizeMobile !== undefined && adTextFontSizeDesktop !== undefined && (
+          <div className="grid grid-cols-12 gap-6 px-6 py-5 items-center">
+            <div className="col-span-4">
+              <label htmlFor="advertisementTextFontSizeMobile" className="text-sm font-medium text-gray-900">
+                Advertisement text font size
+              </label>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Size of the &quot;Sponsored By&quot; text
+              </p>
+            </div>
+            <div className="col-span-8">
+              <div className="flex flex-wrap gap-6 items-center">
+                <FontSizeInput
+                  id="advertisementTextFontSizeMobile"
+                  label="Mobile"
+                  value={adTextFontSizeMobile}
+                  onChange={(size) => setFontSize("advertisementTextFontSizeMobile", size)}
+                  disabled={readOnly}
+                />
+                <FontSizeInput
+                  id="advertisementTextFontSizeDesktop"
+                  label="Desktop"
+                  value={adTextFontSizeDesktop}
+                  onChange={(size) => setFontSize("advertisementTextFontSizeDesktop", size)}
                   disabled={readOnly}
                 />
               </div>
@@ -885,6 +978,8 @@ export default function PlayerConfiguration({
                 waveformUnplayedColor={formData.waveformUnplayedColor}
                 advertisementText={formData.advertisementText}
                 advertisementTextColor={formData.advertisementTextColor}
+                labelFontSize={labelFontSizeDesktop}
+                advertisementTextFontSize={showAdTextFontSize ? adTextFontSizeDesktop : undefined}
                 timestampsColor={formData.timestampsColor}
                 appearance={formData.appearance}
                 playButtonHoverColor={formData.playButtonHoverColor}
@@ -908,6 +1003,8 @@ export default function PlayerConfiguration({
                 waveformUnplayedColor={formData.waveformUnplayedColor}
                 advertisementText={formData.advertisementText}
                 advertisementTextColor={formData.advertisementTextColor}
+                labelFontSize={labelFontSizeMobile}
+                advertisementTextFontSize={showAdTextFontSize ? adTextFontSizeMobile : undefined}
                 timestampsColor={formData.timestampsColor}
                 appearance={formData.appearance}
                 playButtonHoverColor={formData.playButtonHoverColor}

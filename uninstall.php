@@ -54,8 +54,14 @@ delete_option('instaread_plugin_status');
 
 delete_option('instaread_is_wordpress');
 
+delete_option('instaread_purge_job');
+
+delete_option('instaread_last_cache_flush');
+
 // Clear any scheduled cron jobs
 wp_clear_scheduled_hook('instaread_hourly_sync');
+wp_clear_scheduled_hook('instaread_staged_purge');
+wp_clear_scheduled_hook('instaread_deferred_page_cache_flush');
 
 // Optional: Delete all post meta data created by the plugin
 // Uncomment if you want to remove per-post audio settings

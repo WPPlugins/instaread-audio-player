@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import type { Voice } from "@/api/voices";
-import { fetchVoices } from "@/api/voices";
+import { fetchVoices, normalizeGender } from "@/api/voices";
 import { ALLOWED_VOICE_TIERS } from "@/constants";
 
 export function useVoices() {
@@ -49,8 +49,13 @@ export function useVoices() {
     [voices, allowedSet]
   );
 
-  const maleVoices = filteredVoices.filter((v) => v.gender === "male");
-  const femaleVoices = filteredVoices.filter((v) => v.gender === "female");
+  // Defence in depth: mapApiVoice() already normalises gender at the API
+  // boundary, so these should always be exact-equal. Normalising again costs
+  // nothing and means a voice can never go missing from the picker just because
+  // it reached this array by some other path (a cached payload, a future
+  // caller, a hand-built Voice in a test).
+  const maleVoices = filteredVoices.filter((v) => normalizeGender(v.gender) === "male");
+  const femaleVoices = filteredVoices.filter((v) => normalizeGender(v.gender) === "female");
 
   return {
     voices: filteredVoices,

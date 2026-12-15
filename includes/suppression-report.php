@@ -303,17 +303,12 @@ function instaread_sr_term_ids($values, $taxonomy) {
  * in metabox.php, which is only loaded in wp-admin (WP-Cron is not admin).
  */
 function instaread_sr_post_types() {
-    $settings = get_option('instaread_player_settings', []);
-    $map = is_array($settings) && isset($settings['enabled_post_types']) && is_array($settings['enabled_post_types'])
-        ? $settings['enabled_post_types']
-        : ['post' => true];
-    $enabled = [];
-    foreach ($map as $type => $on) {
-        if ($on && is_string($type) && $type !== '') {
-            $enabled[] = $type;
-        }
-    }
-    return $enabled ?: ['post'];
+    // Delegates to the canonical helper in includes/utils.php. This used to be
+    // a hand-kept copy because the original lived in metabox.php (admin-only)
+    // and WP-Cron is not admin.
+    return function_exists('instaread_enabled_post_types')
+        ? instaread_enabled_post_types()
+        : ['post'];
 }
 
 // ---------------------------------------------------------------------------

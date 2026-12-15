@@ -31,6 +31,7 @@ interface ManagePostsProps {
     includeSlugs?: string[];
     includeTags?: string[];
     includeUrls?: string[];
+    excludedPageClasses?: string[];
   }) => void;
   onSubmit?: (data: {
     option: PlayerActivationOption;
@@ -101,6 +102,10 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
   const [includeTags, setIncludeTags] = useState<string[]>(managePostsData.includeTags || []);
   const [includeUrls, setIncludeUrls] = useState<string[]>(managePostsData.includeUrls || []);
   const [includeUrlInputValue, setIncludeUrlInputValue] = useState<string>("");
+
+  // Blacklist mode: page body classes that switch the player off (section 4).
+  const [excludedPageClasses, setExcludedPageClasses] = useState<string[]>(managePostsData.excludedPageClasses || []);
+  const [pageClassInputValue, setPageClassInputValue] = useState<string>("");
 
   // Categories state
   const [availableCategories, setAvailableCategories] = useState<{ id: number, name: string, slug: string }[]>([]);
@@ -255,6 +260,9 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       if (formData.managePosts.includeUrls) {
         setIncludeUrls(formData.managePosts.includeUrls);
       }
+      if (formData.managePosts.excludedPageClasses) {
+        setExcludedPageClasses(formData.managePosts.excludedPageClasses);
+      }
     }
   }, [formData.managePosts]);
 
@@ -264,7 +272,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     startDate?: string;
     endDate?: string;
   }, slugs?: string[], urls?: string[], incSlugs?: string[], incUrls?: string[],
-     mTags?: string[], incTags?: string[]) => {
+     mTags?: string[], incTags?: string[], pageClasses?: string[]) => {
     const data: {
       option: PlayerActivationOption;
       dateRange?: {
@@ -279,6 +287,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       includeSlugs?: string[];
       includeTags?: string[];
       includeUrls?: string[];
+      excludedPageClasses?: string[];
     } = {
       option,
     };
@@ -292,6 +301,7 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
       data.manualSlugs = slugs !== undefined ? slugs : manualPostSlugs;
       data.manualTags = mTags !== undefined ? mTags : manualTags;
       data.excludedUrls = urls !== undefined ? urls : excludedUrls;
+      data.excludedPageClasses = pageClasses !== undefined ? pageClasses : excludedPageClasses;
     }
 
     if (option === "enable_specific") {
@@ -361,6 +371,11 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
     const newUrls = excludedUrls.filter(url => url !== urlToRemove);
     setExcludedUrls(newUrls);
     updateFormData("manual", undefined, undefined, newUrls);
+  };
+
+  const updatePageClasses = (next: string[]) => {
+    setExcludedPageClasses(next);
+    updateFormData("manual", undefined, undefined, undefined, undefined, undefined, undefined, undefined, next);
   };
 
   const handleRemoveIncludeSlug = (slugToRemove: string) => {
@@ -1435,6 +1450,61 @@ export default function ManagePosts({ formData, onChange, onSubmit, onEnabledPos
                     </div>
                     <p className="text-xs text-gray-500">
                       • Enter one URL per line (press Enter after each). Useful when the posts you want silenced are scattered across many categories, or when a specific post has no category at all.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-200 my-4"></div>
+
+                  {/* SECTION 4: EXCLUDE PAGE CLASSES */}
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-gray-700">4. Exclude Page Classes</h3>
+
+                    {/* Chips display for page classes */}
+                    {excludedPageClasses.length > 0 && (
+                      <div className="flex flex-wrap gap-2 p-3 bg-gray-50 border border-gray-200 rounded-md">
+                        {excludedPageClasses.map((cls) => (
+                          <div
+                            key={cls}
+                            className="inline-flex items-center gap-2 px-3 py-1 bg-red-50 text-red-700 rounded-full text-sm font-medium border border-red-200"
+                          >
+                            <span className="truncate max-w-[200px]">{cls}</span>
+                            <button
+                              type="button"
+                              onClick={() => updatePageClasses(excludedPageClasses.filter((c) => c !== cls))}
+                              className="hover:text-red-900"
+                              title="Remove"
+                            >
+                              <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
+                                <circle cx="6" cy="6" r="6" fill="currentColor" opacity="0.2" />
+                                <path d="M8 4L4 8M4 4L8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                              </svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        value={pageClassInputValue}
+                        onChange={(e) => setPageClassInputValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && pageClassInputValue.trim()) {
+                            e.preventDefault();
+                            const cls = pageClassInputValue.trim().replace(/^\./, "");
+                            if (cls && !excludedPageClasses.includes(cls)) {
+                              updatePageClasses([...excludedPageClasses, cls]);
+                            }
+                            setPageClassInputValue("");
+                          }
+                        }}
+                        placeholder="Type a page class (e.g. page-parent)"
+                        className="w-full h-[50px] px-4 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      • Enter one class per line (press Enter after each). Uses the classes on the page's &lt;body&gt; tag, such as page-parent (pages that have sub-pages) or a page-template-… class. Useful for pages, which have no categories or tags.
                     </p>
                   </div>
 

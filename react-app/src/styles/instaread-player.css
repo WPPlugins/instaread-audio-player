@@ -1411,3 +1411,15 @@
   min-height: 0 !important;
 }
 
+
+/* custom_hellomagazine (Slim Player) — hellomagazine_player.jsp is one
+   69px row on desktop and 60px on mobile, so the preview box hugs it
+   instead of the 146px / 218.4px boxes the other designs use. */
+.preview-desktop-container .instaread-player-slot .instaread-audio-player.design-custom_hellomagazine {
+  height: 69px !important;
+  min-height: 69px !important;
+}
+.preview-mobile-container .instaread-player-slot .instaread-audio-player.design-custom_hellomagazine {
+  height: 60px !important;
+  min-height: 60px !important;
+}

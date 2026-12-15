@@ -3,7 +3,7 @@ Contributors: instaread
 Tags: text to speech, audio player, accessibility, text to audio, tts
 Requires at least: 5.0
 Tested up to: 7.1
-Stable tag: 1.2.35
+Stable tag: 1.3.8
 Requires PHP: 7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -160,6 +160,45 @@ Use of the Instaread service is subject to Instaread's Terms of Use (https://ins
 Instaread does not use your content to train AI models. You retain all intellectual property rights.
 
 == Changelog ==
+
+= 1.3.8 =
+* The audio player's loading indicator now stays centered within the reserved player space while the player initializes, removing a brief upward shift when an article is first viewed.
+
+= 1.3.7 =
+* Adds a new Slim Player design, available on request. Existing player designs, settings and colours are unaffected.
+
+= 1.3.6 =
+* Page-cache refreshes now apply gradually across a wider range of site setups, and continue correctly if a refresh is interrupted part-way. Adds an optional wp-config.php setting (INSTAREAD_DISABLE_PAGE_CACHE_FLUSH) for sites that prefer to manage cache refreshes themselves.
+
+= 1.3.5 =
+* Page-cache refreshes after a settings change are now applied gradually on all sites and at a gentler pace, so sites on constrained hosting are never asked to rebuild many pages at once.
+
+= 1.3.4 =
+* New sites now start with our standard English voices pre-selected during setup. The full voice library is still available and any voice can be added or removed at any time. Existing voice selections are not affected.
+
+= 1.3.3 =
+* Improved how cached pages are refreshed after a settings change. On larger sites the refresh is now spread out gradually rather than happening all at once, which keeps server load steady, and it now refreshes only the pages the player appears on. Several changes made in quick succession are combined into a single refresh.
+
+= 1.3.2 =
+* New: "Exclude Page Classes" in Manage Posts lets you turn the player off on a whole type of page — for example hub or landing pages that only link out to other pages. Pages do not have categories or tags, so this is how a page type is excluded.
+
+= 1.3.1 =
+* Internal: the plugin now reports its own version when it notifies Instaread about a post update, so update status can be confirmed more reliably. No setting changes required.
+
+= 1.3.0 =
+* Added support for scheduled posts, so audio stays in sync when a post goes live on its scheduled date. No setting changes required.
+
+= 1.2.39 =
+* The voice picker now matches voices reliably regardless of how a voice's details are capitalised, so every available voice appears when you filter by gender or accent.
+
+= 1.2.38 =
+* Improves compatibility with a wider range of server configurations. If an optional PHP component is unavailable on your host, the player now positions itself using a built-in fallback instead of affecting how the page renders.
+
+= 1.2.37 =
+* You can now set the font size of the player label and the "Sponsored By" text, with separate sizes for mobile and desktop and a live preview as you adjust them.
+
+= 1.2.36 =
+* Editing an already-published item now refreshes its audio reliably from the block editor, and covers every content type you have the player enabled on.
 
 = 1.2.35 =
 * Improves placement accuracy when the player is set to appear at a specific spot in your posts, such as directly below the article's lead image.
@@ -365,6 +404,45 @@ Instaread does not use your content to train AI models. You retain all intellect
 * Compatible with major page builders and themes
 
 == Upgrade Notice ==
+
+= 1.3.8 =
+Visual refinement to the player's loading state. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.3.7 =
+Adds an optional new player design. Safe upgrade; no configuration changes required and existing settings are preserved.
+
+= 1.3.6 =
+Improves how cached pages are refreshed on sites with limited server resources. Safe upgrade; no configuration changes required and existing settings are preserved.
+
+= 1.3.5 =
+Improves how cached pages are refreshed on sites with limited server resources. Safe upgrade; no configuration changes required and existing settings are preserved.
+
+= 1.3.4 =
+Affects only the voices pre-selected on the initial setup screen. Safe upgrade; your existing voice selections and settings are preserved.
+
+= 1.3.3 =
+Recommended for sites using a page-caching layer, particularly larger sites. Safe upgrade; your existing settings are preserved and no configuration changes are required.
+
+= 1.3.2 =
+Adds an optional "Exclude Page Classes" setting for turning the player off on specific page types. Safe upgrade; your existing settings are preserved.
+
+= 1.3.1 =
+Routine maintenance update. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.3.0 =
+Adds support for scheduled posts. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.2.39 =
+Recommended if you are choosing voices. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.2.38 =
+Recommended for all sites. Improves resilience to server configuration changes. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.2.37 =
+Adds font size controls for the player label and advertisement text. Safe upgrade; existing settings are preserved and no configuration changes are required.
+
+= 1.2.36 =
+Edits to published items now refresh their audio from the block editor and across all enabled content types. Safe upgrade; existing settings are preserved and no configuration changes are required.
 
 = 1.2.35 =
 Improves placement accuracy for custom player positions. Safe upgrade; existing settings are preserved and no configuration changes are required.

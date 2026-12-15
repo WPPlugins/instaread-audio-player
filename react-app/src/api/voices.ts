@@ -65,6 +65,23 @@ function mapTierToCategory(tier: string): Voice['category'] {
 }
 
 /**
+ * Normalise a gender value coming from the API to the canonical lowercase form.
+ *
+ * Accepts anything the catalog has historically contained — 'Female', 'female ',
+ * 'MALE' — and the known 'Make' typo. Anything unrecognised falls back to 'male'
+ * rather than throwing, so one bad row can never blank the whole picker.
+ *
+ * Exported so the gender comparisons elsewhere can reuse it instead of
+ * re-implementing `.toLowerCase().trim()` and drifting apart.
+ */
+export function normalizeGender(raw: unknown): 'male' | 'female' {
+    const g = String(raw ?? '').toLowerCase().trim();
+    if (g === 'female' || g === 'f') return 'female';
+    if (g === 'male' || g === 'm' || g === 'make') return 'male';
+    return 'male';
+}
+
+/**
  * Map API voice to frontend Voice interface
  */
 function mapApiVoice(v: ApiVoice): Voice {
@@ -75,8 +92,17 @@ function mapApiVoice(v: ApiVoice): Voice {
         id: String(v.id),
         name: displayName,
         displayName: displayName,
-        gender: (v.gender?.toLowerCase() || 'male') as 'male' | 'female',
-        accent: v.accent || 'American',
+        // ⚠️ Canonical stored value is lowercase 'male' / 'female'; capitalise
+        // only for display. Normalise HERE — this is the single boundary every
+        // voice passes through, so every downstream `=== 'female'` is safe.
+        //
+        // trim() is load-bearing, not decoration: the catalog has held both
+        // 'Female' and 'Female ' (trailing space). toLowerCase() alone turns the
+        // latter into 'female ', which still fails an exact match and silently
+        // hides the voice from the picker — the "filter Female + American shows
+        // nothing" bug. Normalising only the case fixes half the problem.
+        gender: normalizeGender(v.gender),
+        accent: (v.accent || 'American').trim(),
         category: mapTierToCategory(v.tier),
         previewUrl: v.previewAudioUrl || '',
         isActive: v.isActive !== false,

@@ -36,6 +36,12 @@ class Instaread_Settings_Mapper {
             return $default;
         };
 
+        // Font sizes (px): positive int, or null = not set (player keeps the
+        // design's own default).
+        $font_size = function ($v) {
+            return (is_numeric($v) && (int) $v > 0) ? (int) $v : null;
+        };
+
         $website_name = $pluck('websiteName', 'website_name', get_bloginfo('name'));
 
         // Player design, with the ad-free entitlement enforced.
@@ -59,6 +65,15 @@ class Instaread_Settings_Mapper {
             && empty($existing['show_ad_free_designs'])
         ) {
             $player_design = substr($player_design, 0, -8);
+        }
+        // Same for custom_* designs (show_custom_designs). They have no
+        // ad-supported sibling, so fall back to acoustic_player.
+        if (
+            is_string($player_design)
+            && strpos($player_design, 'custom_') === 0
+            && empty($existing['show_custom_designs'])
+        ) {
+            $player_design = 'acoustic_player';
         }
         $player_colour = $pluck('playerColour', 'color', '#9266D8');
         // player_position + manage_posts are nested — we reconstruct them
@@ -214,6 +229,13 @@ class Instaread_Settings_Mapper {
         if (!empty($manage_posts['includeUrls']) && is_array($manage_posts['includeUrls'])) {
             $manage_posts_settings['includeUrls'] = array_map('esc_url_raw', $manage_posts['includeUrls']);
         }
+        // Blacklist mode ("manual") — body classes that switch the player off
+        // (e.g. page-parent, page-template-…); see player-injector.php.
+        if (!empty($manage_posts['excludedPageClasses']) && is_array($manage_posts['excludedPageClasses'])) {
+            $manage_posts_settings['excludedPageClasses'] = array_values(array_filter(
+                array_map('sanitize_html_class', $manage_posts['excludedPageClasses'])
+            ));
+        }
 
         // If voicesFlat/selectedVoices were BOTH absent from the payload,
         // preserve whatever voice list was already stored. The empty
@@ -242,6 +264,10 @@ class Instaread_Settings_Mapper {
             'player_background_color' => sanitize_hex_color($pluck('playerBackgroundColor', 'player_background_color', '#FFFFFF')) ?: ($existing['player_background_color'] ?? '#FFFFFF'),
             'player_label_color' => sanitize_hex_color($pluck('playerLabelColor', 'player_label_color', '#000000')) ?: ($existing['player_label_color'] ?? '#000000'),
             'advertisement_text_color' => sanitize_hex_color($pluck('advertisementTextColor', 'advertisement_text_color', '#000000')) ?: ($existing['advertisement_text_color'] ?? '#000000'),
+            'label_font_size_mobile' => $font_size($pluck('labelFontSizeMobile', 'label_font_size_mobile', null)),
+            'label_font_size_desktop' => $font_size($pluck('labelFontSizeDesktop', 'label_font_size_desktop', null)),
+            'advertisement_text_font_size_mobile' => $font_size($pluck('advertisementTextFontSizeMobile', 'advertisement_text_font_size_mobile', null)),
+            'advertisement_text_font_size_desktop' => $font_size($pluck('advertisementTextFontSizeDesktop', 'advertisement_text_font_size_desktop', null)),
             'waveform_played_color' => sanitize_hex_color($pluck('waveformPlayedColor', 'waveform_played_color', '#000000')) ?: ($existing['waveform_played_color'] ?? '#000000'),
             'waveform_unplayed_color' => sanitize_hex_color($pluck('waveformUnplayedColor', 'waveform_unplayed_color', '#6B7280')) ?: ($existing['waveform_unplayed_color'] ?? '#6B7280'),
             'timestamps_color' => sanitize_hex_color($pluck('timestampsColor', 'timestamps_color', '#000000')) ?: ($existing['timestamps_color'] ?? '#000000'),
@@ -261,6 +287,8 @@ class Instaread_Settings_Mapper {
             // already stored by sync-logic (which sources it from Studio)
             // survives a save.
             'show_ad_free_designs' => !empty($existing['show_ad_free_designs']),
+            // Custom design entitlement — same rule as show_ad_free_designs.
+            'show_custom_designs' => !empty($existing['show_custom_designs']),
             'show_floating_player' => (bool) $pluck('showFloatingPlayer', 'show_floating_player', true),
             'waveform_auto_derived' => (bool) $pluck('waveformAutoDerived', 'waveform_auto_derived', true),
             'injection_context' => 'singular',
@@ -352,6 +380,10 @@ class Instaread_Settings_Mapper {
             return $defaults;
         }
 
+        $font_size = function ($v) {
+            return (is_numeric($v) && (int) $v > 0) ? (int) $v : null;
+        };
+
         $injection_rules = $settings['injection_rules'] ?? [];
         $injection_rule = !empty($injection_rules) && is_array($injection_rules[0]) ? $injection_rules[0] : [];
         $insert_position = $injection_rule['insert_position'] ?? 'prepend';
@@ -393,6 +425,7 @@ class Instaread_Settings_Mapper {
             'playerDesign' => $settings['player_type'] ?? $defaults['playerDesign'],
             // Read-only entitlement flag for the design picker. Absent = false.
             'showAdFreeDesigns' => !empty($settings['show_ad_free_designs']),
+            'showCustomDesigns' => !empty($settings['show_custom_designs']),
             'appearance'   => $settings['appearance'] ?? $defaults['appearance'],
             'playerTheme'  => $settings['player_theme'] ?? $defaults['playerTheme'],
             'playerColour' => $settings['color'] ?? $defaults['playerColour'],
@@ -401,6 +434,11 @@ class Instaread_Settings_Mapper {
             'playerLabelColor' => $settings['player_label_color'] ?? $defaults['playerLabelColor'],
             'advertisementTextColor' => $settings['advertisement_text_color'] ?? $defaults['advertisementTextColor'],
             'advertisementText' => $settings['advertisement_text'] ?? '',
+            // null = not set; the dashboard then shows the design's default size.
+            'labelFontSizeMobile' => $font_size($settings['label_font_size_mobile'] ?? null),
+            'labelFontSizeDesktop' => $font_size($settings['label_font_size_desktop'] ?? null),
+            'advertisementTextFontSizeMobile' => $font_size($settings['advertisement_text_font_size_mobile'] ?? null),
+            'advertisementTextFontSizeDesktop' => $font_size($settings['advertisement_text_font_size_desktop'] ?? null),
             'waveformPlayedColor' => $settings['waveform_played_color'] ?? $defaults['waveformPlayedColor'],
             'waveformUnplayedColor' => $settings['waveform_unplayed_color'] ?? $defaults['waveformUnplayedColor'],
             'timestampsColor' => $settings['timestamps_color'] ?? $defaults['timestampsColor'],

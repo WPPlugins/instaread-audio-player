@@ -25,19 +25,8 @@ if (!defined('ABSPATH')) {
  * Falls back to ['post'] so a fresh install with no settings row still
  * shows the metabox on the standard post type.
  */
-function instaread_enabled_post_types(): array {
-    $settings = get_option('instaread_player_settings', []);
-    $map = is_array($settings) && isset($settings['enabled_post_types']) && is_array($settings['enabled_post_types'])
-        ? $settings['enabled_post_types']
-        : ['post' => true];
-    $enabled = [];
-    foreach ($map as $type => $on) {
-        if ($on && is_string($type) && $type !== '') {
-            $enabled[] = $type;
-        }
-    }
-    return $enabled ?: ['post'];
-}
+// instaread_enabled_post_types() now lives in includes/utils.php so the
+// REST and WP-Cron paths can use it too. Call sites below are unchanged.
 
 
 /**

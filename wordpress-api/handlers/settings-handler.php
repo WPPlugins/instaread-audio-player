@@ -95,7 +95,7 @@ class Instaread_Settings_Handler {
         // natural TTL. Guarded by function_exists so we don't fatal if the
         // helper file was somehow removed from a partial upgrade.
         if ($old_settings !== $settings && function_exists('instaread_flush_page_cache')) {
-            $flush = instaread_flush_page_cache();
+            $flush = instaread_flush_page_cache('admin-save');
             $flushed_layers = array_keys(array_filter($flush, function ($v) {
                 return $v === 'flushed';
             }));
